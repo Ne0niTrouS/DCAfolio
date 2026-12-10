@@ -63,7 +63,7 @@ describe('dividends — recording', () => {
   it.each([
     ['a zero amount', `'2026-09-10', 0`, /dividends_amount_positive/],
     ['a negative amount', `'2026-09-10', -1`, /dividends_amount_positive/],
-    ['a pay date in the future', `current_date + 1, 100`, /dividends_pay_date_not_future/],
+    ['a pay date in the future', `public.bangkok_date() + 1, 100`, /dividends_pay_date_not_future/],
   ])('rejects %s', async (_label, values, error) => {
     await asUser(db, alice, async () => {
       await expect(

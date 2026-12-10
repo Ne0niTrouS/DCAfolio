@@ -62,6 +62,7 @@ export const MIGRATIONS = [
   '0008_price_history.sql',
   '0009_asset_classes.sql',
   '0010_dividends.sql',
+  '0011_bangkok_dates.sql',
 ];
 
 export function migrationPath(migration: string): string {
