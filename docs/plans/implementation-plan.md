@@ -38,7 +38,7 @@ npm run build     # when the phase touched apps/web
 | 15 | Searchable Pickers & Stock Master | ⚠️ Superseded by Phase 17 — the add-stock half was removed |
 | 16 | Real Prices & Sync | ✅ Complete (verified against the live project) |
 | 17 | Dashboard Clarity, Skeletons & Read-Only Register | ✅ Complete |
-| 18 | V2 — Scope Documents & Correctness Fixes | 🟡 In progress |
+| 18 | V2 — Scope Documents & Correctness Fixes | ✅ Complete (Edge Function change not yet redeployed) |
 | 19 | V2 — Price Foundation (price date, no duplicates, sync log) | ⏳ Planned |
 | 20 | V2 — Assets & Adapters (funds via SEC, gold via HSH, manual price) | ⏳ Planned |
 | 21 | V2 — Dividends Menu | ⏳ Planned |
@@ -989,6 +989,13 @@ V2 would otherwise make visible on the first day.
   `staleFromMarketState` are removed.
 - **Tests (written failing first)**: weekday and weekend lags, Bangkok date across UTC midnight,
   invalid dates, read-time status.
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 474 tests across 49 files ✅ ·
+build ✅. Commits: `docs: approve the V2 scope…`, `fix: measure portfolio profit only against
+the cost of what was valued`, `fix: judge price staleness by date…`.
+**Not verified**: the `market-data` function change runs only once the owner redeploys it
+(`supabase functions deploy market-data`); until then the live function still flags
+after-hours quotes as stale, and the app shows them as stale accordingly.
 
 ## PHASE 19 — Price Foundation
 
