@@ -39,8 +39,14 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 
-function sessionFor(userId: string): Session {
-  return { user: { id: userId } } as Session;
+/** A session whose access token records how the user signed in, as Supabase's does. */
+function sessionFor(userId: string, method: 'password' | 'recovery' = 'password'): Session {
+  const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const payload = { sub: userId, amr: [{ method, timestamp: Math.floor(Date.now() / 1000) }] };
+  return {
+    user: { id: userId },
+    access_token: `${encode({ alg: 'HS256' })}.${encode(payload)}.signature`,
+  } as Session;
 }
 
 function Probe() {
@@ -160,7 +166,9 @@ describe('AuthProvider', () => {
     screen.getByText('reset').click();
     // Changing a password needs a recovery session; see 'password recovery'.
     act(() => {
-      for (const handler of mocks.handlers) handler('PASSWORD_RECOVERY', sessionFor('owner'));
+      for (const handler of mocks.handlers) {
+        handler('PASSWORD_RECOVERY', sessionFor('owner', 'recovery'));
+      }
     });
     screen.getByText('update').click();
     screen.getByText('sign out').click();
@@ -231,6 +239,13 @@ describe('cached data across sign-ins', () => {
 });
 
 describe('password recovery', () => {
+  /** Lets the startup getSession settle first, so it cannot overwrite an event. */
+  async function ready() {
+    await waitFor(() =>
+      expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
+    );
+  }
+
   function emit(event: string, session: Session | null) {
     act(() => {
       for (const handler of mocks.handlers) handler(event, session);
@@ -247,16 +262,30 @@ describe('password recovery', () => {
     expect(screen.getByTestId('recovery')).toHaveTextContent('false');
   });
 
-  it('becomes one when Supabase reports a recovery link was followed', async () => {
+  it('becomes one when the session was issued by a reset-email link', async () => {
     renderProvider();
-    emit('PASSWORD_RECOVERY', sessionFor('owner'));
+    await ready();
+    emit('PASSWORD_RECOVERY', sessionFor('owner', 'recovery'));
 
     await waitFor(() => expect(screen.getByTestId('recovery')).toHaveTextContent('true'));
   });
 
+  it('is not fooled by a recovery event over an ordinary session', async () => {
+    // supabase-js raises PASSWORD_RECOVERY from `type=recovery` in the URL,
+    // which anyone holding a session can type. The signed token says how the
+    // session really began.
+    renderProvider();
+    await ready();
+    emit('PASSWORD_RECOVERY', sessionFor('owner', 'password'));
+
+    await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('owner'));
+    expect(screen.getByTestId('recovery')).toHaveTextContent('false');
+  });
+
   it('ends on sign-out', async () => {
     renderProvider();
-    emit('PASSWORD_RECOVERY', sessionFor('owner'));
+    await ready();
+    emit('PASSWORD_RECOVERY', sessionFor('owner', 'recovery'));
     emit('SIGNED_OUT', null);
 
     await waitFor(() => expect(screen.getByTestId('recovery')).toHaveTextContent('false'));
@@ -264,7 +293,8 @@ describe('password recovery', () => {
 
   it('ends once the new password is saved, so it cannot be changed twice', async () => {
     renderProvider();
-    emit('PASSWORD_RECOVERY', sessionFor('owner'));
+    await ready();
+    emit('PASSWORD_RECOVERY', sessionFor('owner', 'recovery'));
     await waitFor(() => expect(screen.getByTestId('recovery')).toHaveTextContent('true'));
 
     act(() => screen.getByRole('button', { name: 'update' }).click());

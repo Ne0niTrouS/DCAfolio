@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { supabase } from '@/lib/supabase';
 
 import { AuthContext, type AuthContextValue, type AuthStatus } from './auth-context';
-import { OPENED_FROM_RECOVERY_LINK } from './recovery';
+import { canChangePassword, recoveryStartedAt } from './recovery';
 
 /** Ensures the signed-in user has a profiles row. Idempotent, and safe to fail. */
 async function ensureProfile(userId: string): Promise<void> {
@@ -20,7 +20,8 @@ async function ensureProfile(userId: string): Promise<void> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [status, setStatus] = useState<AuthStatus>('loading');
-  const [passwordRecovery, setPasswordRecovery] = useState(OPENED_FROM_RECOVERY_LINK);
+  // The reset link a password was last changed from, so one link changes it once.
+  const [usedRecoveryAt, setUsedRecoveryAt] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -38,10 +39,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setStatus('unauthenticated');
       });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!active) return;
-      if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true);
-      if (event === 'SIGNED_OUT') setPasswordRecovery(false);
       setSession(nextSession);
       setStatus(nextSession ? 'authenticated' : 'unauthenticated');
     });
@@ -88,18 +87,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
   }, []);
 
+  const accessToken = session?.access_token;
+  const passwordRecovery = canChangePassword(accessToken, new Date(), usedRecoveryAt);
+
   const updatePassword = useCallback(
     async (password: string) => {
       // The reset page already hides its form outside recovery; this holds the
-      // line for any other caller. Supabase's "secure password change" setting
-      // is the server-side half (runbook, Step 4).
-      if (!passwordRecovery)
-        throw new Error('A password can only be changed from a reset link');
+      // line for any other caller, and re-checks the time window at the moment
+      // of saving. See recovery.ts for why the token, not the URL, decides.
+      if (!canChangePassword(accessToken, new Date(), usedRecoveryAt)) {
+        throw new Error('A password can only be changed from a recent reset link');
+      }
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
-      setPasswordRecovery(false);
+      setUsedRecoveryAt(recoveryStartedAt(accessToken));
     },
-    [passwordRecovery],
+    [accessToken, usedRecoveryAt],
   );
 
   const value = useMemo<AuthContextValue>(
