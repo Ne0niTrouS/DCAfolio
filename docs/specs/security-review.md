@@ -143,3 +143,16 @@ Still accepted for a single-owner deployment: shared price and sync-log tables r
 signed-in account (now only the owner can create content in them, and sign-up is off), typed
 prices carry no author, and dev-only tooling advisories.
 
+## 10. Third V2 review (2026-12-10, Phase 25)
+
+The owner has switched sign-up off in the hosted dashboard (to confirm with the probe request in
+the runbook, Step 4). Remaining findings, all low, fixed:
+
+| Finding | Fix |
+| --- | --- |
+| Table privileges depended on the project's default grants, which vary. Under generous defaults anon kept every privilege on `latest_market_prices` (harmless only because the view runs as the caller) and service_role would have kept DELETE on transactions and access to profiles and dividends. The test database could not show it. | Migration `0013` clears every API-role privilege in `public` and grants the exact set; anon gets nothing on future tables. The test database now grants everything by default, and `grants.test.ts` asserts the full matrix. |
+| The query cache outlived sign-out; another account signing in to the same tab would see the previous account's figures until a refetch. | `AuthProvider` clears the cache when the signed-in user changes. |
+| The functions imported `jsr:@supabase/supabase-js@2`, resolved afresh at every deploy. | Pinned to `npm:@supabase/supabase-js@2.112.3`, the version the typecheck uses; a test keeps them equal. |
+
+Still accepted: typed prices carry no author; dev-only tooling advisories.
+

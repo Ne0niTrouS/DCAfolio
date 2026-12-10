@@ -45,6 +45,7 @@ npm run build     # when the phase touched apps/web
 | 22 | V2 — Dashboard (allocation by class, value over time, sync log) | ✅ Complete (browser-unverified; not deployed) |
 | 23 | V2 — Review fixes (paging, Bangkok dates, price range, sync auth, dependencies) | ✅ Complete (not deployed) |
 | 24 | V2 — Hardening (owner allowlist, CSP and headers, sign-up off, one sync at a time) | ✅ Complete (not deployed) |
+| 25 | V2 — Exact grants, cache on sign-out, pinned function imports | ✅ Complete (not deployed) |
 
 ---
 
@@ -1163,4 +1164,19 @@ From the second review (`docs/specs/security-review.md` §9).
 
 **Not verified**: not deployed; the signed-in pages have not been loaded under the CSP; whether
 sign-up is currently on in the live project is for the owner to check (runbook Step 4).
+
+## PHASE 25 — Last Review Items
+
+From the third review (`docs/specs/security-review.md` §10), each test-first.
+
+- **25.1** Migration `0013_exact_grants.sql`; the test database grants everything by default.
+  **Tests**: `grants.test.ts` (all four failed before `0013`).
+- **25.2** `AuthProvider` clears the query cache when the user changes. **Tests**:
+  `AuthProvider.test.tsx`.
+- **25.3** Edge Functions import `npm:@supabase/supabase-js@2.112.3`. **Tests**:
+  `pinned-imports.test.ts`.
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 733 tests across 73 files ✅ · build ✅
+· `npm audit --omit=dev` 0.
+**Not verified**: not deployed; `supabase db push` now applies `0008`–`0013`.
 
