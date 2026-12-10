@@ -12,6 +12,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 import { bearerToken } from '../_shared/http.ts';
+import { ownerCheck } from '../_shared/owner.ts';
 import { MANUAL_PROVIDER_ID, validateManualPrice } from '../_shared/manual-price.ts';
 import { bangkokDate, priceInRange } from '../_shared/prices.ts';
 import { resolveServiceKey } from '../_shared/service-key.ts';
@@ -40,6 +41,14 @@ async function handle(request: Request): Promise<Response> {
 
   const { data: auth, error: authError } = await supabase.auth.getUser(token);
   if (authError || !auth.user) return json({ error: 'error.sessionExpired' }, 401);
+
+  // Only the owner: see _shared/owner.ts for why "signed in" is not enough.
+  const owner = ownerCheck(auth.user.id, Deno.env.get('OWNER_USER_ID'));
+  if (owner === 'not-configured') {
+    console.error('OWNER_USER_ID is not set; refusing every caller.');
+    return json({ error: 'error.serverConfig' }, 500);
+  }
+  if (owner === 'not-owner') return json({ error: 'error.forbidden' }, 403);
 
   const today = bangkokDate(new Date()) ?? new Date().toISOString().slice(0, 10);
   const checked = validateManualPrice(await request.json().catch(() => null), today);

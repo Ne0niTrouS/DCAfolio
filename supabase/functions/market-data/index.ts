@@ -29,6 +29,7 @@ import {
   type Quote,
 } from '../_shared/yahoo.ts';
 import { bearerToken } from '../_shared/http.ts';
+import { ownerCheck } from '../_shared/owner.ts';
 import { fetchAll } from '../_shared/paging.ts';
 import { resolveServiceKey } from '../_shared/service-key.ts';
 import {
@@ -312,6 +313,14 @@ async function handle(request: Request): Promise<Response> {
     ? await supabase.auth.getUser(token)
     : { data: { user: null } };
   if (!auth.user) return json({ error: 'error.sessionExpired' }, 401);
+
+  // Only the owner: see _shared/owner.ts for why "signed in" is not enough.
+  const owner = ownerCheck(auth.user.id, Deno.env.get('OWNER_USER_ID'));
+  if (owner === 'not-configured') {
+    console.error('OWNER_USER_ID is not set; refusing every caller.');
+    return json({ error: 'error.serverConfig' }, 500);
+  }
+  if (owner === 'not-owner') return json({ error: 'error.forbidden' }, 403);
 
   // Only refresh stocks somebody actually holds — an unheld symbol costs a
   // request and produces a price nothing on the dashboard reads. Paged, since
