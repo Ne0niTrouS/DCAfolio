@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
-import { render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthProvider } from '@/features/auth/AuthProvider';
@@ -56,11 +57,13 @@ function Probe() {
   );
 }
 
-function renderProvider() {
+function renderProvider(client: QueryClient = new QueryClient()) {
   return render(
-    <AuthProvider>
-      <Probe />
-    </AuthProvider>,
+    <QueryClientProvider client={client}>
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -168,5 +171,46 @@ describe('useAuth', () => {
     expect(() => render(<Probe />)).toThrow('useAuth must be used inside an AuthProvider');
 
     consoleError.mockRestore();
+  });
+});
+
+describe('cached data across sign-ins', () => {
+  function emit(session: Session | null) {
+    act(() => {
+      for (const handler of mocks.handlers) handler('EVENT', session);
+    });
+  }
+
+  async function signedInWithCache(userId: string) {
+    const client = new QueryClient();
+    mocks.getSession.mockResolvedValue({ data: { session: sessionFor(userId) }, error: null });
+    renderProvider(client);
+    await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent(userId));
+    client.setQueryData(['transactions'], [{ id: 'cached' }]);
+    return client;
+  }
+
+  it('drops every cached query on sign-out, so nothing is left in the tab', async () => {
+    const client = await signedInWithCache('owner');
+
+    emit(null);
+
+    await waitFor(() => expect(client.getQueryData(['transactions'])).toBeUndefined());
+  });
+
+  it('drops them when a different user signs in, whose data the cache is not', async () => {
+    const client = await signedInWithCache('owner');
+
+    emit(sessionFor('someone-else'));
+
+    await waitFor(() => expect(client.getQueryData(['transactions'])).toBeUndefined());
+  });
+
+  it('keeps them across a token refresh for the same user', async () => {
+    const client = await signedInWithCache('owner');
+
+    emit(sessionFor('owner'));
+
+    expect(client.getQueryData(['transactions'])).toEqual([{ id: 'cached' }]);
   });
 });

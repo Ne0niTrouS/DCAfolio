@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { supabase } from '@/lib/supabase';
 
@@ -52,6 +53,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!userId) return;
     void ensureProfile(userId);
   }, [userId]);
+
+  // Query keys do not name the user, so cached rows belong to whoever was
+  // signed in when they were fetched. On sign-out, or a different user signing
+  // in, they are dropped: nothing of one account outlives it in the tab. A
+  // token refresh keeps the same user and the cache.
+  const queryClient = useQueryClient();
+  const previousUserId = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (previousUserId.current !== undefined && previousUserId.current !== userId) {
+      queryClient.clear();
+    }
+    previousUserId.current = userId;
+  }, [userId, queryClient]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
