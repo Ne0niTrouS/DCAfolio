@@ -14,7 +14,7 @@ vi.mock('@/lib/supabase', () => ({
         then: (resolve: (value: unknown) => unknown) =>
           Promise.resolve(resolve({ data: state.stocks, error: state.error })),
       };
-      for (const method of ['select', 'eq', 'order']) builder[method] = () => builder;
+      for (const method of ['select', 'eq', 'order', 'range']) builder[method] = () => builder;
       return builder;
     },
   },
@@ -28,6 +28,8 @@ function stockRows(count: number) {
     symbol: `SYM${String(index).padStart(2, '0')}`,
     name_th: `บริษัท ${index} จำกัด (มหาชน)`,
     market: 'SET',
+    asset_class: 'thai_stock',
+    unit: 'share',
     is_active: true,
   }));
 }
@@ -46,6 +48,27 @@ beforeEach(() => {
 });
 
 describe('StockMasterPage', () => {
+  it('says what kind of asset each row is', async () => {
+    state.stocks = [
+      ...stockRows(1),
+      {
+        id: 'gold',
+        symbol: 'GOLD965',
+        name_th: 'ทองคำแท่ง 96.5%',
+        market: 'GOLD',
+        asset_class: 'gold',
+        unit: 'baht_weight',
+        is_active: true,
+      },
+    ];
+    renderWithQuery(<StockMasterPage />);
+    await screen.findByText('GOLD965');
+
+    const [stockRow, goldRow] = rows();
+    expect(within(stockRow!).getByText(phrase('assetClass.thai_stock'))).toBeInTheDocument();
+    expect(within(goldRow!).getByText(phrase('assetClass.gold'))).toBeInTheDocument();
+  });
+
   it('no longer offers a way to add a stock', async () => {
     // The register is read-only; a symbol is added by migration, which keeps
     // the repository the definition of what production holds.
@@ -53,7 +76,9 @@ describe('StockMasterPage', () => {
     await screen.findByText('SYM00');
 
     expect(screen.queryByLabelText(/Symbol|ชื่อย่อ/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Add stock|เพิ่มหุ้น/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Add stock|เพิ่มหุ้น/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('shows one page at a time and says which part of the list it is', async () => {

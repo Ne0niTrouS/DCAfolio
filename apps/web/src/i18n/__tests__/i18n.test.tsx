@@ -60,7 +60,7 @@ describe('dictionaries', () => {
     expect(translate('en', 'history.editRow', { symbol: 'CPALL', date: '09/08/2026' })).toBe(
       'Edit CPALL on 09/08/2026',
     );
-    expect(translate('th', 'purchase.perShare', { value: '฿62.50' })).toBe('฿62.50/หุ้น');
+    expect(translate('th', 'per.share', { value: '฿62.50' })).toBe('฿62.50/หุ้น');
     expect(translate('en', 'market.source')).toBe('Source: {source}');
   });
 });

@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
-import { render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthProvider } from '@/features/auth/AuthProvider';
@@ -38,29 +39,48 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 
-function sessionFor(userId: string): Session {
-  return { user: { id: userId } } as Session;
+/** A session whose access token records how the user signed in, as Supabase's does. */
+function sessionFor(userId: string, method: 'password' | 'recovery' = 'password'): Session {
+  const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const payload = { sub: userId, amr: [{ method, timestamp: Math.floor(Date.now() / 1000) }] };
+  return {
+    user: { id: userId },
+    access_token: `${encode({ alg: 'HS256' })}.${encode(payload)}.signature`,
+  } as Session;
 }
 
 function Probe() {
-  const { status, user, signIn, signOut, requestPasswordReset, updatePassword } = useAuth();
+  const {
+    status,
+    user,
+    signIn,
+    signOut,
+    requestPasswordReset,
+    updatePassword,
+    passwordRecovery,
+  } = useAuth();
   return (
     <div>
+      <span data-testid="recovery">{String(passwordRecovery)}</span>
       <span data-testid="status">{status}</span>
       <span data-testid="user">{user?.id ?? 'none'}</span>
       <button onClick={() => void signIn('owner@example.com', 'pw')}>sign in</button>
       <button onClick={() => void signOut()}>sign out</button>
       <button onClick={() => void requestPasswordReset('owner@example.com')}>reset</button>
-      <button onClick={() => void updatePassword('new password')}>update</button>
+      <button onClick={() => void updatePassword('new password').catch(() => {})}>
+        update
+      </button>
     </div>
   );
 }
 
-function renderProvider() {
+function renderProvider(client: QueryClient = new QueryClient()) {
   return render(
-    <AuthProvider>
-      <Probe />
-    </AuthProvider>,
+    <QueryClientProvider client={client}>
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -143,9 +163,15 @@ describe('AuthProvider', () => {
     );
 
     screen.getByText('sign in').click();
-    screen.getByText('sign out').click();
     screen.getByText('reset').click();
+    // Changing a password needs a recovery session; see 'password recovery'.
+    act(() => {
+      for (const handler of mocks.handlers) {
+        handler('PASSWORD_RECOVERY', sessionFor('owner', 'recovery'));
+      }
+    });
     screen.getByText('update').click();
+    screen.getByText('sign out').click();
 
     await waitFor(() => {
       expect(mocks.signInWithPassword).toHaveBeenCalledWith({
@@ -168,5 +194,124 @@ describe('useAuth', () => {
     expect(() => render(<Probe />)).toThrow('useAuth must be used inside an AuthProvider');
 
     consoleError.mockRestore();
+  });
+});
+
+describe('cached data across sign-ins', () => {
+  function emit(session: Session | null) {
+    act(() => {
+      for (const handler of mocks.handlers) handler('EVENT', session);
+    });
+  }
+
+  async function signedInWithCache(userId: string) {
+    const client = new QueryClient();
+    mocks.getSession.mockResolvedValue({ data: { session: sessionFor(userId) }, error: null });
+    renderProvider(client);
+    await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent(userId));
+    client.setQueryData(['transactions'], [{ id: 'cached' }]);
+    return client;
+  }
+
+  it('drops every cached query on sign-out, so nothing is left in the tab', async () => {
+    const client = await signedInWithCache('owner');
+
+    emit(null);
+
+    await waitFor(() => expect(client.getQueryData(['transactions'])).toBeUndefined());
+  });
+
+  it('drops them when a different user signs in, whose data the cache is not', async () => {
+    const client = await signedInWithCache('owner');
+
+    emit(sessionFor('someone-else'));
+
+    await waitFor(() => expect(client.getQueryData(['transactions'])).toBeUndefined());
+  });
+
+  it('keeps them across a token refresh for the same user', async () => {
+    const client = await signedInWithCache('owner');
+
+    emit(sessionFor('owner'));
+
+    expect(client.getQueryData(['transactions'])).toEqual([{ id: 'cached' }]);
+  });
+});
+
+describe('password recovery', () => {
+  /** Lets the startup getSession settle first, so it cannot overwrite an event. */
+  async function ready() {
+    await waitFor(() =>
+      expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
+    );
+  }
+
+  function emit(event: string, session: Session | null) {
+    act(() => {
+      for (const handler of mocks.handlers) handler(event, session);
+    });
+  }
+
+  it('is not a recovery session merely because someone is signed in', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: sessionFor('owner') }, error: null });
+    renderProvider();
+
+    await waitFor(() =>
+      expect(screen.getByTestId('status')).toHaveTextContent('authenticated'),
+    );
+    expect(screen.getByTestId('recovery')).toHaveTextContent('false');
+  });
+
+  it('becomes one when the session was issued by a reset-email link', async () => {
+    renderProvider();
+    await ready();
+    emit('PASSWORD_RECOVERY', sessionFor('owner', 'recovery'));
+
+    await waitFor(() => expect(screen.getByTestId('recovery')).toHaveTextContent('true'));
+  });
+
+  it('is not fooled by a recovery event over an ordinary session', async () => {
+    // supabase-js raises PASSWORD_RECOVERY from `type=recovery` in the URL,
+    // which anyone holding a session can type. The signed token says how the
+    // session really began.
+    renderProvider();
+    await ready();
+    emit('PASSWORD_RECOVERY', sessionFor('owner', 'password'));
+
+    await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('owner'));
+    expect(screen.getByTestId('recovery')).toHaveTextContent('false');
+  });
+
+  it('ends on sign-out', async () => {
+    renderProvider();
+    await ready();
+    emit('PASSWORD_RECOVERY', sessionFor('owner', 'recovery'));
+    emit('SIGNED_OUT', null);
+
+    await waitFor(() => expect(screen.getByTestId('recovery')).toHaveTextContent('false'));
+  });
+
+  it('ends once the new password is saved, so it cannot be changed twice', async () => {
+    renderProvider();
+    await ready();
+    emit('PASSWORD_RECOVERY', sessionFor('owner', 'recovery'));
+    await waitFor(() => expect(screen.getByTestId('recovery')).toHaveTextContent('true'));
+
+    act(() => screen.getByRole('button', { name: 'update' }).click());
+
+    await waitFor(() => expect(screen.getByTestId('recovery')).toHaveTextContent('false'));
+    expect(mocks.updateUser).toHaveBeenCalledWith({ password: 'new password' });
+  });
+
+  it('refuses to change the password outside a recovery session', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: sessionFor('owner') }, error: null });
+    renderProvider();
+    await waitFor(() =>
+      expect(screen.getByTestId('status')).toHaveTextContent('authenticated'),
+    );
+
+    act(() => screen.getByRole('button', { name: 'update' }).click());
+
+    await waitFor(() => expect(mocks.updateUser).not.toHaveBeenCalled());
   });
 });

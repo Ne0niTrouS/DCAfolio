@@ -1,4 +1,4 @@
-import type { TransactionWithStock } from '@dcafolio/shared';
+import type { DividendWithStock, TransactionWithStock } from '@dcafolio/shared';
 import type { Sheet, SheetData } from 'write-excel-file/browser';
 
 import { EXPORT_COLUMNS, summarise, toExportRows } from './rows';
@@ -37,8 +37,23 @@ export function buildTransactionsSheet(transactions: TransactionWithStock[]): Sh
   ] as SheetData;
 }
 
-export function buildSummarySheet(transactions: TransactionWithStock[]): SheetData {
-  const summary = summarise(transactions);
+export function buildDividendsSheet(dividends: readonly DividendWithStock[]): SheetData {
+  return [
+    ['Date', 'Asset', 'Net Amount', 'Note'].map((column) => ({ value: column, ...HEADER })),
+    ...dividends.map((dividend) => [
+      { value: dividend.payDate, type: String },
+      { value: dividend.stock.symbol, type: String },
+      { value: Number(dividend.amount), type: Number, format: '#,##0.00' },
+      { value: dividend.note, type: String },
+    ]),
+  ] as SheetData;
+}
+
+export function buildSummarySheet(
+  transactions: TransactionWithStock[],
+  dividends: readonly DividendWithStock[],
+): SheetData {
+  const summary = summarise(transactions, dividends);
 
   return [
     [
@@ -50,8 +65,10 @@ export function buildSummarySheet(transactions: TransactionWithStock[]): SheetDa
       { value: Number(summary.totalInvested), type: Number, format: '#,##0.00' },
     ],
     [
-      { value: 'Total Shares', type: String },
-      { value: Number(summary.totalShares), type: Number },
+      { value: 'Total Quantity', type: String },
+      summary.totalShares === null
+        ? { value: null, type: Number }
+        : { value: Number(summary.totalShares), type: Number },
     ],
     [
       { value: 'Average Cost', type: String },
@@ -63,19 +80,30 @@ export function buildSummarySheet(transactions: TransactionWithStock[]): SheetDa
       { value: 'Transaction Count', type: String },
       { value: summary.transactionCount, type: Number },
     ],
+    [
+      { value: 'Dividend Income', type: String },
+      { value: Number(summary.dividendIncome), type: Number, format: '#,##0.00' },
+    ],
   ] as SheetData;
 }
 
-export function buildWorkbook(transactions: TransactionWithStock[]): BrowserSheet[] {
+export function buildWorkbook(
+  transactions: TransactionWithStock[],
+  dividends: readonly DividendWithStock[] = [],
+): BrowserSheet[] {
   return [
     { sheet: 'Transactions', data: buildTransactionsSheet(transactions) },
-    { sheet: 'Summary', data: buildSummarySheet(transactions) },
+    { sheet: 'Dividends', data: buildDividendsSheet(dividends) },
+    { sheet: 'Summary', data: buildSummarySheet(transactions, dividends) },
   ];
 }
 
-export async function xlsxBlob(transactions: TransactionWithStock[]): Promise<Blob> {
+export async function xlsxBlob(
+  transactions: TransactionWithStock[],
+  dividends: readonly DividendWithStock[] = [],
+): Promise<Blob> {
   // Loaded on demand: the writer is the single largest dependency in the app,
   // and someone who never exports should never download it.
   const { default: writeXlsxFile } = await import('write-excel-file/browser');
-  return writeXlsxFile(buildWorkbook(transactions)).toBlob();
+  return writeXlsxFile(buildWorkbook(transactions, dividends)).toBlob();
 }

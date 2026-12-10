@@ -35,6 +35,10 @@ enable_signup = false
 [auth.email]
 enable_signup = false
 double_confirm_changes = true
+# A signed-in session alone may not change the password; the user must have
+# signed in recently or confirm by email. The hosted project's equivalent is
+# set in the dashboard (deployment runbook, Step 4).
+secure_password_change = true
 enable_confirmations = false
 
 # V1 uses email + password only. No OAuth providers, no magic links, no phone.

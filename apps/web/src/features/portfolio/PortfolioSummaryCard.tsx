@@ -45,7 +45,9 @@ function Figure({
 export function PortfolioSummaryCard({ portfolio }: { portfolio: Portfolio }) {
   const t = useT();
 
-  const width = barPercent(portfolio.totalInvested, portfolio.currentValue);
+  // Priced cost, not total cost: an unpriced holding has no value on this bar
+  // to be compared with.
+  const width = barPercent(portfolio.pricedInvested, portfolio.currentValue);
   const gained = portfolio.profitLoss !== null && Number(portfolio.profitLoss) >= 0;
 
   return (
@@ -53,7 +55,7 @@ export function PortfolioSummaryCard({ portfolio }: { portfolio: Portfolio }) {
       aria-label={t('dashboard.costVsValue')}
       className="rounded-2xl border border-border-subtle bg-surface-raised p-4 shadow-sm sm:p-5"
     >
-      <dl className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <dl className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-5">
         <Figure label={t('dashboard.portfolioValue')} icon={<TrendUpIcon />}>
           <span className="tnum text-ink">
             {portfolio.currentValue === null
@@ -66,12 +68,31 @@ export function PortfolioSummaryCard({ portfolio }: { portfolio: Portfolio }) {
           <span className="tnum text-ink">{formatMoney(portfolio.totalInvested)}</span>
         </Figure>
 
+        {/* The return % sits under the profit it describes rather than in a
+            tile of its own: it is the same fact expressed as a ratio. */}
         <Figure label={t('dashboard.profitLoss')} icon={<TrendUpIcon />}>
-          <SignedMoney value={portfolio.profitLoss} />
+          <span className="flex flex-col">
+            <SignedMoney value={portfolio.profitLoss} />
+            <span className="text-sm font-medium">
+              <SignedPercent value={portfolio.returnPercent} />
+            </span>
+          </span>
         </Figure>
 
-        <Figure label={t('dashboard.returnPercent')} icon={<PieIcon />}>
-          <SignedPercent value={portfolio.returnPercent} />
+        <Figure label={t('dashboard.dividendIncome')} icon={<WalletIcon />}>
+          <span className="tnum text-ink">{formatMoney(portfolio.dividendIncome)}</span>
+        </Figure>
+
+        <Figure label={t('dashboard.totalReturn')} icon={<PieIcon />}>
+          <span className="flex flex-col">
+            <SignedMoney value={portfolio.totalReturn} />
+            <span className="text-sm font-medium">
+              <SignedPercent value={portfolio.totalReturnPercent} />
+            </span>
+            <span className="mt-0.5 text-xs font-normal text-ink-muted">
+              {t('dashboard.totalReturnHint')}
+            </span>
+          </span>
         </Figure>
       </dl>
 

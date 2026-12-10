@@ -5,15 +5,17 @@
 // browser call would put the reader's own IP and a CORS wall in the way. This
 // function is the only writer of public.market_prices.
 //
-// Failure path (design.md section 9.4): when the provider cannot supply a
-// quote, the last successful price is re-published with is_stale = true, so the
-// dashboard keeps working and the UI can say plainly that the number is cached.
+// One price per stock, price date and source (migration 0008): a second sync
+// on the same day updates that day's row. When the provider cannot supply a
+// quote, or supplies one too far from the last to be believed, nothing is
+// written: the previous price stays, the app judges it stale by its own date,
+// and the run is recorded in price_sync_logs with what failed and why.
 //
 // Provider selection is the MARKET_DATA_PROVIDER secret: `yahoo` for real SET
 // prices, `mock` for obviously synthetic ones. See
 // docs/specs/market-data-providers.md for what accepting `yahoo` costs.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 
 import {
   cooldownRemainingMinutes,
@@ -21,12 +23,40 @@ import {
   parseQuote,
   quoteUrl,
   REQUEST_USER_AGENT,
-  staleFromMarketState,
   SYNC_COOLDOWN_MINUTES,
   YAHOO_PROVIDER_ID,
   type MarketState,
   type Quote,
 } from '../_shared/yahoo.ts';
+import { bearerToken } from '../_shared/http.ts';
+import { ownerCheck } from '../_shared/owner.ts';
+import { fetchAll } from '../_shared/paging.ts';
+import { resolveServiceKey } from '../_shared/service-key.ts';
+import {
+  bangkokDate,
+  daysBefore,
+  describeFailures,
+  maxChangeFor,
+  priceInRange,
+  priceIsPlausible,
+  syncStatus,
+  type PriceFailure,
+} from '../_shared/prices.ts';
+import { GOLD_PRICE_URL, GOLD_PROVIDER_ID, parseGoldQuote } from '../_shared/gold.ts';
+import {
+  NAV_LOOKBACK_DAYS,
+  navUrl,
+  parseFundSymbol,
+  parseNavQuote,
+  SEC_KEY_HEADER,
+  SEC_PROVIDER_ID,
+} from '../_shared/sec.ts';
+
+/** A `running` log row older than this belongs to a run that died. */
+const STALE_RUN_MINUTES = 10;
+
+/** Postgres SQLSTATE for a unique-constraint violation. */
+const UNIQUE_VIOLATION = '23505';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -70,10 +100,18 @@ function syntheticPrice(symbol: string): string {
 const mockProvider: MarketDataProvider = {
   id: 'mock',
   getQuotes(symbols) {
-    const capturedAt = new Date().toISOString();
+    const now = new Date();
+    const capturedAt = now.toISOString();
+    const priceDate = bangkokDate(now) ?? capturedAt.slice(0, 10);
     const quotes: Record<string, Quote | null> = {};
     for (const symbol of symbols) {
-      quotes[symbol] = { symbol, price: syntheticPrice(symbol), provider: 'mock', capturedAt };
+      quotes[symbol] = {
+        symbol,
+        price: syntheticPrice(symbol),
+        provider: 'mock',
+        capturedAt,
+        priceDate,
+      };
     }
     // A mock cannot know whether the SET is open, and guessing would be a lie.
     return Promise.resolve({ quotes, marketState: 'unknown' });
@@ -154,56 +192,104 @@ const yahooProvider: MarketDataProvider = {
   },
 };
 
+
+/** A held asset, as the register describes it. */
+type HeldAsset = {
+  id: string;
+  symbol: string;
+  assetClass: string;
+  providerSymbol: string | null;
+};
+
+type ClassResult = {
+  quotes: Record<string, Quote | null>;
+  /** Symbols whose source has no credentials configured. */
+  notConfigured: string[];
+  providers: string[];
+};
+
 /**
- * The privileged key, whichever form this project issues.
- *
- * Supabase has two generations of API keys. Older projects have a legacy JWT in
- * `SUPABASE_SERVICE_ROLE_KEY`; newer ones issue `sb_secret_…` keys and can have
- * the legacy pair disabled, at which point that variable is still injected and
- * still populated but the API rejects it as "Invalid API key" — a failure that
- * looks exactly like a permissions problem and is not one.
- *
- * `SUPABASE_SECRET_KEYS` holds a JSON array when several are live for rotation;
- * any entry works, so the first is taken. The legacy variable stays last so
- * nothing changes for a project that only has that one.
+ * Gold, from one request: every gold holding is valued from the same
+ * published prices. See context.md §8.2 for the risk this source carries.
  */
-function looksLikeKey(value: unknown): value is string {
-  // A legacy key is a JWT; a current one is prefixed. Checking the shape stops
-  // a JSON blob being handed to the API as though it were a credential — which
-  // fails as "Invalid API key" and reads exactly like a revoked key.
-  return typeof value === 'string' && (value.startsWith('sb_secret_') || value.startsWith('eyJ'));
-}
+async function fetchGold(assets: HeldAsset[], now: Date): Promise<ClassResult> {
+  const quotes: Record<string, Quote | null> = {};
+  let payload: unknown = null;
 
-function resolveServiceKey(): { key: string; source: string } | null {
-  const candidates = ['SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEYS'];
-
-  for (const source of candidates) {
-    const raw = Deno.env.get(source)?.trim();
-    if (!raw) continue;
-    if (looksLikeKey(raw)) return { key: raw, source };
-
-    // `SUPABASE_SECRET_KEYS` carries JSON — an object on this project, an array
-    // elsewhere — so the key is looked for among the values rather than assumed
-    // to be at any particular path.
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      const values = Array.isArray(parsed)
-        ? parsed
-        : typeof parsed === 'object' && parsed
-          ? Object.values(parsed)
-          : [];
-
-      for (const value of values) {
-        if (looksLikeKey(value)) return { key: value, source };
-        const inner = (value as { api_key?: unknown })?.api_key;
-        if (looksLikeKey(inner)) return { key: inner, source };
-      }
-    } catch {
-      // Not JSON either; try the next candidate rather than give up.
-    }
+  try {
+    const response = await fetch(GOLD_PRICE_URL, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.ok) payload = await response.json();
+    else console.warn(`Gold price source returned ${response.status}`);
+  } catch (error) {
+    console.warn('Gold price request failed:', error);
   }
 
-  return null;
+  for (const asset of assets) {
+    quotes[asset.symbol] =
+      payload === null ? null : parseGoldQuote(asset.symbol, asset.providerSymbol, payload, now);
+  }
+
+  return { quotes, notConfigured: [], providers: [GOLD_PROVIDER_ID] };
+}
+
+/**
+ * Mutual funds: NAV per unit from the SEC Open API, one request per fund over
+ * a short window of NAV dates, since NAV is published a business day late.
+ */
+async function fetchFunds(assets: HeldAsset[], now: Date): Promise<ClassResult> {
+  const quotes: Record<string, Quote | null> = {};
+  const key = Deno.env.get('SEC_API_KEY')?.trim();
+
+  // Without a key the SEC answers 401 to everything. Saying so names the fix;
+  // "no quote" would send the reader looking at the fund.
+  if (!key) {
+    for (const asset of assets) quotes[asset.symbol] = null;
+    return { quotes, notConfigured: assets.map((asset) => asset.symbol), providers: [] };
+  }
+
+  const today = bangkokDate(now) ?? now.toISOString().slice(0, 10);
+  const start = daysBefore(today, NAV_LOOKBACK_DAYS);
+
+  await mapWithLimit(assets, 2, async (asset) => {
+    const fund = parseFundSymbol(asset.providerSymbol);
+    if (!fund) {
+      console.warn(`${asset.symbol} has no usable SEC proj_id`);
+      quotes[asset.symbol] = null;
+      return;
+    }
+
+    try {
+      const response = await fetch(navUrl(fund.projId, fund.fundClass, start, today), {
+        headers: { [SEC_KEY_HEADER]: key, Accept: 'application/json' },
+        signal: AbortSignal.timeout(10_000),
+      });
+      // 204 is how the SEC says "no NAV in that window" — an empty body, not
+      // JSON. It means no price, not a failure worth a warning.
+      if (response.status === 204) {
+        quotes[asset.symbol] = null;
+        return;
+      }
+      if (!response.ok) {
+        console.warn(`SEC returned ${response.status} for ${asset.symbol}`);
+        quotes[asset.symbol] = null;
+        return;
+      }
+      quotes[asset.symbol] = parseNavQuote(
+        asset.symbol,
+        fund.fundClass,
+        await response.json(),
+        now,
+      );
+    } catch (error) {
+      console.warn(`SEC request failed for ${asset.symbol}:`, error);
+      quotes[asset.symbol] = null;
+    }
+  });
+
+  return { quotes, notConfigured: [], providers: [SEC_PROVIDER_ID] };
 }
 
 function resolveProvider(id: string): MarketDataProvider {
@@ -218,7 +304,7 @@ async function handle(request: Request): Promise<Response> {
   // Secrets stay server-side. The service-role key bypasses RLS, which is why
   // it must never be exposed to a browser or placed in a VITE_ variable.
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
-  const service = resolveServiceKey();
+  const service = resolveServiceKey((name) => Deno.env.get(name));
   const providerId = Deno.env.get('MARKET_DATA_PROVIDER') ?? 'mock';
 
   if (!supabaseUrl || !service) {
@@ -231,56 +317,96 @@ async function handle(request: Request): Promise<Response> {
 
   const supabase = createClient(supabaseUrl, service.key);
 
+  // The gateway accepts any valid project JWT, and the anon key is one — it is
+  // in every copy of the web bundle. Only a signed-in user may make this
+  // function reach the price sources, spend the SEC quota and write the log.
+  const token = bearerToken(request.headers.get('Authorization'));
+  const { data: auth } = token
+    ? await supabase.auth.getUser(token)
+    : { data: { user: null } };
+  if (!auth.user) return json({ error: 'error.sessionExpired' }, 401);
+
+  // Only the owner: see _shared/owner.ts for why "signed in" is not enough.
+  const owner = ownerCheck(auth.user.id, Deno.env.get('OWNER_USER_ID'));
+  if (owner === 'not-configured') {
+    console.error('OWNER_USER_ID is not set; refusing every caller.');
+    return json({ error: 'error.serverConfig' }, 500);
+  }
+  if (owner === 'not-owner') return json({ error: 'error.forbidden' }, 403);
+
   // Only refresh stocks somebody actually holds — an unheld symbol costs a
-  // request and produces a price nothing on the dashboard reads.
-  const { data: held, error: heldError } = await supabase
-    .from('transactions')
-    .select('stock_id, stocks ( id, symbol )');
-
-  if (heldError) {
-    // The raw Postgres message goes to the function log, not to the browser: it
-    // names tables and roles, and the reader can do nothing with it anyway.
-    console.error(`Reading held stocks failed (key from ${service.source}):`, heldError);
-    // The variable the key came from, never the key. Which of the two key
-    // generations is in play is the difference between a permissions problem
-    // and a rejected credential, and the two read identically from outside.
-    return json(
-      {
-        error: 'error.databaseUnavailable',
-        stage: 'read-transactions',
-        keySource: service.source,
-        // The Postgres code, never its message: `42501` says a GRANT is
-        // missing and `PGRST200` says the query is wrong, and the two are
-        // indistinguishable from the sentence a reader is shown. The message
-        // itself names tables and roles and stays in the function log.
-        code: heldError.code,
-      },
-      500,
+  // request and produces a price nothing on the dashboard reads. Paged, since
+  // one request stops at 1,000 rows and would silently skip later holdings.
+  let held: unknown[];
+  try {
+    held = await fetchAll((from, to) =>
+      supabase
+        .from('transactions')
+        .select('stock_id, stocks ( id, symbol, asset_class, provider_symbol )')
+        .order('id', { ascending: true })
+        .range(from, to),
     );
+  } catch (heldError) {
+    // Everything that says why goes to the function log — which key variable
+    // was used and the Postgres error, which tells a missing GRANT from a
+    // rejected key. The reply names only the stage: it reaches the browser,
+    // and table, role and variable names are no business of a caller.
+    console.error(`Reading held stocks failed (key from ${service.source}):`, heldError);
+    return json({ error: 'error.databaseUnavailable', stage: 'read-transactions' }, 500);
   }
 
-  const stocks = new Map<string, string>();
-  for (const row of held ?? []) {
-    const stock = (row as { stocks: { id: string; symbol: string } | null }).stocks;
-    if (stock) stocks.set(stock.symbol, stock.id);
+  type HeldRow = {
+    stocks: { id: string; symbol: string; asset_class: string; provider_symbol: string | null } | null;
+  };
+
+  // Without generated schema types supabase-js infers an embedded table as a
+  // list; a many-to-one embed like this one arrives as a single object.
+  const assets = new Map<string, HeldAsset>();
+  for (const row of held as HeldRow[]) {
+    const stock = row.stocks;
+    if (stock && !assets.has(stock.symbol)) {
+      assets.set(stock.symbol, {
+        id: stock.id,
+        symbol: stock.symbol,
+        assetClass: stock.asset_class,
+        providerSymbol: stock.provider_symbol,
+      });
+    }
   }
+  const stocks = new Map([...assets.values()].map((asset) => [asset.symbol, asset.id]));
 
   if (stocks.size === 0) {
     return json({ provider: providerId, captured: 0, stale: 0, marketState: 'unknown' }, 200);
   }
 
+  // A run killed mid-way (a timeout, a redeploy) never closes its log row, and
+  // that row holds the one-running-sync lock (migration 0012). Ten minutes is
+  // far past any real run, so an older `running` row is closed as failed.
+  const { error: reclaimError } = await supabase
+    .from('price_sync_logs')
+    .update({
+      status: 'failed',
+      completed_at: new Date().toISOString(),
+      error_message: 'Did not finish',
+    })
+    .eq('status', 'running')
+    .lt('started_at', new Date(Date.now() - STALE_RUN_MINUTES * 60_000).toISOString());
+  if (reclaimError) console.error('Closing an unfinished sync failed:', reclaimError);
+
   // Cooldown: the refresh button is one click, but a reload loop is no clicks
   // at all. Without this the provider sees a request per press of F5.
-  const { data: newest } = await supabase
-    .from('market_prices')
-    .select('captured_at')
-    .in('stock_id', [...stocks.values()])
-    .order('captured_at', { ascending: false })
+  // The cooldown counts from the last run, logged whether or not it worked:
+  // a failed sync writes no price, so counting from prices would let a broken
+  // provider be retried on every click.
+  const { data: lastRun } = await supabase
+    .from('price_sync_logs')
+    .select('started_at')
+    .order('started_at', { ascending: false })
     .limit(1)
     .maybeSingle();
 
   const waitMinutes = cooldownRemainingMinutes(
-    newest ? String(newest.captured_at) : null,
+    lastRun ? String(lastRun.started_at) : null,
     new Date(),
   );
 
@@ -298,20 +424,93 @@ async function handle(request: Request): Promise<Response> {
     );
   }
 
-  const provider = resolveProvider(providerId);
+  const { data: logRow, error: logError } = await supabase
+    .from('price_sync_logs')
+    .insert({ provider: providerId, status: 'running', total_assets: stocks.size })
+    .select('id')
+    .single();
 
-  let batch: Batch = { quotes: {}, marketState: 'unknown' };
-  let providerFailed = false;
-  try {
-    batch = await provider.getQuotes([...stocks.keys()]);
-  } catch (error) {
-    providerFailed = true;
-    console.error('Market data provider failed:', error);
+  // Another run holds the lock: two presses arrived together and both passed
+  // the cooldown. This one stands down instead of asking the sources twice.
+  if (logError?.code === UNIQUE_VIOLATION) {
+    return json(
+      {
+        provider: providerId,
+        captured: 0,
+        stale: 0,
+        skipped: true,
+        retryInMinutes: 1,
+        cooldownMinutes: SYNC_COOLDOWN_MINUTES,
+      },
+      200,
+    );
   }
 
-  // A provider that answered nothing usable has failed, whether or not it threw.
-  if (!providerFailed && Object.values(batch.quotes).every((quote) => quote === null)) {
-    providerFailed = true;
+  if (logError || !logRow) {
+    console.error('Opening the sync log failed:', logError);
+    return json({ error: 'error.databaseUnavailable', stage: 'write-log' }, 500);
+  }
+
+  const finishLog = async (fields: Record<string, unknown>) => {
+    const { error } = await supabase
+      .from('price_sync_logs')
+      .update({ ...fields, completed_at: new Date().toISOString() })
+      .eq('id', logRow.id);
+    if (error) console.error('Closing the sync log failed:', error);
+  };
+
+  const now = new Date();
+  const ofClass = (assetClass: string) =>
+    [...assets.values()].filter((asset) => asset.assetClass === assetClass);
+
+  const quotes: Record<string, Quote | null> = {};
+  const notConfigured = new Set<string>();
+  const providersUsed = new Set<string>();
+  let marketState: MarketState = 'unknown';
+
+  const collect = (result: ClassResult) => {
+    Object.assign(quotes, result.quotes);
+    result.notConfigured.forEach((symbol) => notConfigured.add(symbol));
+    result.providers.forEach((id) => providersUsed.add(id));
+  };
+
+  // `mock` stands in for every source, so a development project never reaches
+  // a real one. Otherwise each class goes to its own source, and one source
+  // failing leaves the others' prices intact.
+  const stockSymbols =
+    providerId === 'mock' ? [...assets.keys()] : ofClass('thai_stock').map((a) => a.symbol);
+
+  if (stockSymbols.length > 0) {
+    const provider = resolveProvider(providerId);
+    try {
+      const batch = await provider.getQuotes(stockSymbols);
+      Object.assign(quotes, batch.quotes);
+      marketState = batch.marketState;
+      providersUsed.add(provider.id);
+    } catch (error) {
+      console.error('Stock price provider failed:', error);
+    }
+  }
+
+  if (providerId !== 'mock') {
+    const gold = ofClass('gold');
+    if (gold.length > 0) collect(await fetchGold(gold, now));
+
+    const funds = ofClass('mutual_fund');
+    if (funds.length > 0) collect(await fetchFunds(funds, now));
+  }
+
+  const providerFailed = [...assets.keys()].every((symbol) => !quotes[symbol]);
+
+  // The previous price of each held stock, to judge the new one against.
+  const { data: previousRows } = await supabase
+    .from('latest_market_prices')
+    .select('stock_id, price')
+    .in('stock_id', [...stocks.values()]);
+
+  const previousPrice = new Map<string, string>();
+  for (const row of previousRows ?? []) {
+    previousPrice.set(String(row.stock_id), String(row.price));
   }
 
   const rows: {
@@ -319,62 +518,80 @@ async function handle(request: Request): Promise<Response> {
     price: string;
     provider: string;
     captured_at: string;
+    price_date: string;
     is_stale: boolean;
   }[] = [];
-  const stale: string[] = [];
+  const failures: PriceFailure[] = [];
 
-  for (const [symbol, stockId] of stocks) {
-    const quote = providerFailed ? null : batch.quotes[symbol];
+  for (const asset of assets.values()) {
+    const { symbol, id: stockId } = asset;
+    const quote = quotes[symbol];
 
-    if (quote) {
-      const isStale = staleFromMarketState(batch.marketState);
-      rows.push({
-        stock_id: stockId,
-        price: quote.price,
-        provider: quote.provider,
-        captured_at: quote.capturedAt,
-        is_stale: isStale,
-      });
-      if (isStale) stale.push(symbol);
+    // No quote, no row. The previous price stays where it is and is judged
+    // stale by its own date; copying it forward would pass yesterday's price
+    // off as today's.
+    if (!quote) {
+      failures.push({ symbol, reason: notConfigured.has(symbol) ? 'not-configured' : 'no-quote' });
       continue;
     }
 
-    // Re-publish the last successful price, marked stale, so the dashboard
-    // still has a number and the UI can say it is cached.
-    const { data: previous } = await supabase
-      .from('market_prices')
-      .select('price, provider')
-      .eq('stock_id', stockId)
-      .order('captured_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (previous) {
-      rows.push({
-        stock_id: stockId,
-        price: String(previous.price),
-        provider: String(previous.provider),
-        captured_at: new Date().toISOString(),
-        is_stale: true,
-      });
-      stale.push(symbol);
+    if (!priceInRange(quote.price, asset.assetClass)) {
+      console.warn(`Rejected ${symbol} at ${quote.price}: outside the range for its class`);
+      failures.push({ symbol, reason: 'out-of-range', price: quote.price });
+      continue;
     }
+
+    const previous = previousPrice.get(stockId) ?? null;
+    if (!priceIsPlausible(quote.price, previous, maxChangeFor(asset.assetClass))) {
+      console.warn(`Rejected ${symbol} at ${quote.price} against ${previous}`);
+      failures.push({ symbol, reason: 'implausible', price: quote.price, previous: previous ?? '' });
+      continue;
+    }
+
+    rows.push({
+      stock_id: stockId,
+      price: quote.price,
+      provider: quote.provider,
+      captured_at: quote.capturedAt,
+      price_date: quote.priceDate,
+      is_stale: false,
+    });
   }
 
   if (rows.length > 0) {
-    const { error: insertError } = await supabase.from('market_prices').insert(rows);
-    if (insertError) {
-      console.error('Writing the price cache failed:', insertError);
+    // A second sync on the same day updates that day's row.
+    const { error: writeError } = await supabase
+      .from('market_prices')
+      .upsert(rows, { onConflict: 'stock_id,price_date,provider' });
+
+    if (writeError) {
+      console.error('Writing prices failed:', writeError);
+      await finishLog({
+        status: 'failed',
+        success_count: 0,
+        failed_count: stocks.size,
+        error_message: 'Writing prices failed',
+      });
       return json({ error: 'error.databaseUnavailable', stage: 'write-prices' }, 500);
     }
   }
 
+  await finishLog({
+    // The sources actually asked, e.g. `yahoo+huasengheng`.
+    provider: [...providersUsed].join('+') || providerId,
+    status: syncStatus(stocks.size, rows.length),
+    success_count: rows.length,
+    failed_count: failures.length,
+    error_message: describeFailures(failures),
+  });
+
   return json(
     {
       provider: providerId,
-      captured: rows.length - stale.length,
-      stale: stale.length,
-      marketState: batch.marketState,
+      captured: rows.length,
+      // Held assets that were not updated; their previous price stays in place.
+      stale: failures.length,
+      marketState,
       providerFailed,
       cooldownMinutes: SYNC_COOLDOWN_MINUTES,
     },

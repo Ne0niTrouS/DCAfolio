@@ -12,6 +12,8 @@
 // without notice, which is why every parse below fails to `null` rather than
 // guessing, and why the caller keeps serving the cached price when it does.
 
+import { bangkokDate } from './prices.ts';
+
 export const YAHOO_PROVIDER_ID = 'yahoo';
 
 /** Yahoo's suffix for the Stock Exchange of Thailand. `PTT` is `PTT.BK`. */
@@ -44,8 +46,10 @@ export type Quote = {
   /** Decimal string, THB. */
   price: string;
   provider: string;
-  /** ISO timestamp of when the exchange last traded this price. */
+  /** ISO timestamp of when DCAfolio captured it. */
   capturedAt: string;
+  /** Bangkok business day the price belongs to, `YYYY-MM-DD`. */
+  priceDate: string;
 };
 
 export type MarketState = 'open' | 'closed' | 'unknown';
@@ -110,30 +114,21 @@ export function parseQuote(symbol: string, payload: unknown, now: Date): Quote |
   const price = finiteNumber(meta['regularMarketPrice']);
   if (price === null || price <= 0) return null;
 
+  // The day the price belongs to is the day it last traded: a close fetched
+  // the next morning is still the previous day's price. Without a trade time
+  // there is no honest day to file it under.
+  const tradedAt = finiteNumber(meta['regularMarketTime']);
+  const priceDate = tradedAt === null ? null : bangkokDate(new Date(tradedAt * 1000));
+  if (priceDate === null) return null;
+
   return {
     symbol: symbol.trim().toUpperCase(),
     price: toPriceString(price),
     provider: YAHOO_PROVIDER_ID,
-    // When DCAfolio captured it, which is what `captured_at` has always meant
-    // here: `latest_market_prices` picks the newest row by this column and the
-    // UI ages prices by it. Writing the exchange's own trade time instead would
-    // sort a freshly fetched closing price behind an older row and hand the
-    // dashboard the wrong number. How current the price itself is travels on
-    // `is_stale` — see `staleFromMarketState`.
+    // When DCAfolio captured it. Which day the price describes is `priceDate`.
     capturedAt: now.toISOString(),
+    priceDate,
   };
-}
-
-/**
- * Whether a price fetched right now should be recorded as stale.
- *
- * A quote pulled while the SET is shut is the previous close however fresh the
- * request was, so it is flagged and the UI says "cached". Tied to the trading
- * window Yahoo reports rather than to an age threshold, because no number of
- * minutes tells a quiet Tuesday apart from a public holiday.
- */
-export function staleFromMarketState(state: MarketState): boolean {
-  return state !== 'open';
 }
 
 /**
@@ -155,8 +150,8 @@ export function parseMarketState(payload: unknown, now: Date): MarketState {
 /**
  * Whole minutes left before the provider may be called again, 0 when it may.
  *
- * Deliberately counts from the newest cached row whether or not it was marked
- * stale, so a failing provider is not retried in a tight loop.
+ * Counts from the start of the last logged run, whether or not it succeeded,
+ * so a failing provider is not retried in a tight loop.
  */
 export function cooldownRemainingMinutes(
   newestCapturedAt: string | null,

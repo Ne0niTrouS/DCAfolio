@@ -60,7 +60,7 @@ export function DeleteTransactionDialog({
           <div className="mt-1.5 flex justify-between">
             <dt className="text-ink-muted">{t('history.shares')}</dt>
             <dd className="tnum text-ink">
-              {formatShares(transaction.shares)} {t('common.sharesUnit')}
+              {formatShares(transaction.shares)} {t(`unit.${transaction.stock.unit}`)}
             </dd>
           </div>
           <div className="mt-1.5 flex justify-between">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { APP_CREDIT, APP_NAME, SUPPORTED_MARKETS } from '../constants';
+import { APP_CREDIT, APP_NAME, SUPPORTED_MARKETS, priceDecimals } from '../constants';
 import {
   UNAVAILABLE,
   formatDate,
@@ -17,8 +17,14 @@ describe('constants', () => {
     expect(APP_CREDIT).toBe('NeOniTrouS');
   });
 
-  it('supports only the Thai SET market in V1', () => {
-    expect(SUPPORTED_MARKETS).toEqual(['SET']);
+  it('supports exactly the markets in V2 scope: SET stocks, Thai funds and gold', () => {
+    expect(SUPPORTED_MARKETS).toEqual(['SET', 'FUND', 'GOLD']);
+  });
+
+  it('shows a fund NAV to four decimals and everything else in satang', () => {
+    expect(priceDecimals('mutual_fund')).toBe(4);
+    expect(priceDecimals('thai_stock')).toBe(2);
+    expect(priceDecimals('gold')).toBe(2);
   });
 });
 

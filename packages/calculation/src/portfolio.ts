@@ -1,4 +1,4 @@
-import type { PriceStatus } from '@dcafolio/shared';
+import type { AssetClass, AssetUnit, PriceStatus } from '@dcafolio/shared';
 
 import { dcaPerMonth } from './dca';
 import { add, parseDecimal, roundMoney, roundShares } from './decimal';
@@ -9,6 +9,7 @@ import {
   netAmounts,
   profitLoss,
   returnPercent,
+  sumMoney,
 } from './primitives';
 
 export type PurchaseInput = {
@@ -18,10 +19,19 @@ export type PurchaseInput = {
   shares: string;
 };
 
+export type DividendInput = {
+  /** ISO calendar date, `YYYY-MM-DD`. */
+  payDate: string;
+  /** Net cash received, THB. */
+  amount: string;
+};
+
 export type PriceInput = {
   price: string;
   provider: string;
   capturedAt: string;
+  /** Business day the price describes, `YYYY-MM-DD`. */
+  priceDate: string;
   status: Exclude<PriceStatus, 'missing'>;
 };
 
@@ -29,7 +39,12 @@ export type PositionInput = {
   stockId: string;
   symbol: string;
   nameTh: string;
+  /** Carried through for display and allocation by class; no formula reads it. */
+  assetClass: AssetClass;
+  unit: AssetUnit;
   transactions: readonly PurchaseInput[];
+  /** Income only: never changes quantity or cost. Absent means none recorded. */
+  dividends?: readonly DividendInput[];
   /** `null` when the market-data cache holds nothing for this stock. */
   price: PriceInput | null;
 };
@@ -38,6 +53,8 @@ export type Position = {
   stockId: string;
   symbol: string;
   nameTh: string;
+  assetClass: AssetClass;
+  unit: AssetUnit;
   transactionCount: number;
   totalInvested: string;
   totalShares: string;
@@ -46,20 +63,41 @@ export type Position = {
   currentValue: string | null;
   profitLoss: string | null;
   returnPercent: number | null;
+  /** Net dividends received. */
+  dividendIncome: string;
+  /** `profitLoss + dividendIncome`; `null` without a price. */
+  totalReturn: string | null;
+  /** `totalReturn / totalInvested × 100`. */
+  totalReturnPercent: number | null;
   /** Filled in by `computePortfolio`; `null` on a standalone position. */
   allocationPercent: number | null;
   priceStatus: PriceStatus;
   provider: string | null;
   priceCapturedAt: string | null;
+  priceDate: string | null;
 };
 
 export type Portfolio = {
   positions: Position[];
   totalInvested: string;
+  /**
+   * Cost of the positions that have a price — what `currentValue` is measured
+   * against. Equals `totalInvested` unless pricing is incomplete.
+   */
+  pricedInvested: string;
   totalShares: string;
   currentValue: string | null;
   profitLoss: string | null;
   returnPercent: number | null;
+  /** Every dividend received, whether or not the position has a price. */
+  dividendIncome: string;
+  /**
+   * Price gain plus dividends, over the positions that have a price — the
+   * same positions `profitLoss` covers, so the two parts describe one set.
+   */
+  totalReturn: string | null;
+  /** `totalReturn / pricedInvested × 100`. */
+  totalReturnPercent: number | null;
   dcaPerMonth: string | null;
   transactionCount: number;
   /**
@@ -69,17 +107,29 @@ export type Portfolio = {
   hasIncompletePricing: boolean;
 };
 
+/** `profit + dividends`, or null when there is no profit figure to add to. */
+function withDividends(profit: string | null, dividends: string): string | null {
+  return profit === null ? null : roundMoney(add(profit, dividends));
+}
+
 /** Aggregates every purchase of one stock into a single position. */
 export function computePosition(input: PositionInput): Position {
   const { totalInvested, totalShares } = netAmounts(input.transactions);
   const price = input.price?.price ?? null;
   const value = currentValue(totalShares, price);
   const profit = profitLoss(value, totalInvested);
+  const dividendIncome = sumMoney(
+    (input.dividends ?? []).map((dividend) => dividend.amount),
+    'dividend',
+  );
+  const totalReturn = withDividends(profit, dividendIncome);
 
   return {
     stockId: input.stockId,
     symbol: input.symbol,
     nameTh: input.nameTh,
+    assetClass: input.assetClass,
+    unit: input.unit,
     transactionCount: input.transactions.length,
     totalInvested,
     totalShares,
@@ -88,10 +138,14 @@ export function computePosition(input: PositionInput): Position {
     currentValue: value,
     profitLoss: profit,
     returnPercent: returnPercent(profit, totalInvested),
+    dividendIncome,
+    totalReturn,
+    totalReturnPercent: returnPercent(totalReturn, totalInvested),
     allocationPercent: null,
     priceStatus: input.price?.status ?? 'missing',
     provider: input.price?.provider ?? null,
     priceCapturedAt: input.price?.capturedAt ?? null,
+    priceDate: input.price?.priceDate ?? null,
   };
 }
 
@@ -131,7 +185,29 @@ export function computePortfolio(inputs: readonly PositionInput[]): Portfolio {
           ),
         );
 
-  const portfolioProfit = profitLoss(portfolioValue, totals.totalInvested);
+  // An unpriced holding is left out of the comparison, not counted as worth
+  // nothing: its cost stays in `totalInvested`, but subtracting it from a value
+  // that does not include it would report a loss that does not exist.
+  const pricedInvested = netAmounts(
+    pricedPositions.map((position) => ({
+      investedAmount: position.totalInvested,
+      shares: position.totalShares,
+    })),
+  ).totalInvested;
+
+  const portfolioProfit = profitLoss(portfolioValue, pricedInvested);
+
+  const dividendIncome = sumMoney(
+    positions.map((position) => position.dividendIncome),
+    'dividend',
+  );
+  const portfolioReturn = withDividends(
+    portfolioProfit,
+    sumMoney(
+      pricedPositions.map((position) => position.dividendIncome),
+      'dividend',
+    ),
+  );
 
   const ranked = [...positions].sort((a, b) =>
     parseDecimal(sortKey(b)).comparedTo(parseDecimal(sortKey(a))),
@@ -148,10 +224,14 @@ export function computePortfolio(inputs: readonly PositionInput[]): Portfolio {
   return {
     positions: withAllocation,
     totalInvested: totals.totalInvested,
+    pricedInvested,
     totalShares: roundShares(totals.totalShares),
     currentValue: portfolioValue,
     profitLoss: portfolioProfit,
-    returnPercent: returnPercent(portfolioProfit, totals.totalInvested),
+    returnPercent: returnPercent(portfolioProfit, pricedInvested),
+    dividendIncome,
+    totalReturn: portfolioReturn,
+    totalReturnPercent: returnPercent(portfolioReturn, pricedInvested),
     dcaPerMonth: dcaPerMonth(allTransactions),
     transactionCount: allTransactions.length,
     hasIncompletePricing,

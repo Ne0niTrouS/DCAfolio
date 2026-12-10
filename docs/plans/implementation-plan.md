@@ -38,6 +38,17 @@ npm run build     # when the phase touched apps/web
 | 15 | Searchable Pickers & Stock Master | ⚠️ Superseded by Phase 17 — the add-stock half was removed |
 | 16 | Real Prices & Sync | ✅ Complete (verified against the live project) |
 | 17 | Dashboard Clarity, Skeletons & Read-Only Register | ✅ Complete |
+| 18 | V2 — Scope Documents & Correctness Fixes | ✅ Complete (Edge Function change not yet redeployed) |
+| 19 | V2 — Price Foundation (price date, no duplicates, sync log) | ✅ Complete (migration and function not yet deployed) |
+| 20 | V2 — Assets & Adapters (funds via SEC, gold via HSH, manual price) | ✅ Complete (not deployed; SEC adapter unverified without a key) |
+| 21 | V2 — Dividends Menu | ✅ Complete (migration not yet deployed) |
+| 22 | V2 — Dashboard (allocation by class, value over time, sync log) | ✅ Complete (browser-unverified; not deployed) |
+| 23 | V2 — Review fixes (paging, Bangkok dates, price range, sync auth, dependencies) | ✅ Complete (not deployed) |
+| 24 | V2 — Hardening (owner allowlist, CSP and headers, sign-up off, one sync at a time) | ✅ Complete (not deployed) |
+| 25 | V2 — Exact grants, cache on sign-out, pinned function imports | ✅ Complete (not deployed) |
+| 26 | V2 — Password change only from a reset link; 12-character minimum | ✅ Complete (not deployed) |
+| 27 | V2 — Recovery decided from the signed token | ✅ Complete (not deployed; amr assumption to confirm live) |
+| 28 | V2 — Mutual funds live (SEC adapter checked with a key; SCBS&P500A, SCBNDQ(A)) | ✅ Complete (not deployed) |
 
 ---
 
@@ -942,3 +953,285 @@ stock register is for.
 **Expected result**: a dashboard that answers what was invested, what it is worth and whether that
 is up or down without repeating itself, states plainly how old its prices are, and never draws a
 line it cannot support with data.
+
+---
+
+# V2 — Multi-asset pricing and dividends
+
+Approved by the owner 2026-12-10. Scope: `CLAUDE.md` §3.4 · `context.md` §3.1 · design:
+`design.md` §16. Decisions taken that day: Thai stocks from Yahoo; mutual funds from the SEC
+Open API, valued at NAV; gold from Hua Seng Heng, held in baht-weight and valued at the Gold
+Traders Association buying price (accepted risk, `context.md` §8.2); dividends on their own
+menu; US stocks, ETFs, crypto, exchange rates, sells and fees deferred.
+
+## PHASE 18 — Scope Documents & Correctness Fixes
+
+**Objective**: put the V2 scope in writing before any V2 code, and fix the two V1 defects that
+V2 would otherwise make visible on the first day.
+
+### Task 18.1 — Scope documents
+- **Files**: `CLAUDE.md`, `context.md`, `docs/specs/design.md`,
+  `docs/specs/market-data-providers.md`, this file.
+- **Details**: V2 scope and its out-of-scope list; the Hua Seng Heng accepted risk with the
+  terms-of-use wording that makes it a risk; date-based staleness; the V2 design (§16).
+
+### Task 18.2 — Profit/loss with an unpriced holding
+- **Defect**: `computePortfolio` subtracted the cost of *every* position from the value of the
+  *priced* positions only. With CPALL priced at ฿81,562.50 and PTT unpriced, the portfolio
+  reported a ฿16,937.50 loss that did not exist. Each new fund or gold holding starts unpriced,
+  so V2 would show this on day one.
+- **Fix**: `Portfolio.pricedInvested`; profit/loss and return % compare value with it. The
+  dashboard's value-versus-cost bar uses it too.
+- **Tests (written failing first)**: partial pricing reports profit on the priced positions only;
+  return % uses the priced cost; nothing priced still gives `null`.
+
+### Task 18.3 — Staleness by date, not by minutes
+- **Defect**: any price older than 30 minutes was shown as stale, and the Edge Function flagged
+  every quote fetched while the SET was closed as stale. A closing price read in the evening —
+  exactly the once-a-day price V2 wants — was therefore always labelled out of date.
+- **Fix**: `isPriceDateCurrent` / `bangkokDate` in `packages/shared` (pure); the web app judges a
+  price by its Bangkok date against `PRICE_MAX_LAG_BUSINESS_DAYS`; the Edge Function sets
+  `is_stale` only on a re-published cache entry. `MARKET_PRICE_STALE_AFTER_MINUTES` and
+  `staleFromMarketState` are removed.
+- **Tests (written failing first)**: weekday and weekend lags, Bangkok date across UTC midnight,
+  invalid dates, read-time status.
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 474 tests across 49 files ✅ ·
+build ✅. Commits: `docs: approve the V2 scope…`, `fix: measure portfolio profit only against
+the cost of what was valued`, `fix: judge price staleness by date…`.
+**Not verified**: the `market-data` function change runs only once the owner redeploys it
+(`supabase functions deploy market-data`); until then the live function still flags
+after-hours quotes as stale, and the app shows them as stale accordingly.
+
+## PHASE 19 — Price Foundation
+
+### Task 19.1 — Migration `0008_price_history.sql`
+- `price_date` and `currency` (THB only) on `market_prices`; `UNIQUE (stock_id, price_date,
+  provider)`; view ordered by `price_date` then `captured_at`, exposing both new columns;
+  `UPDATE` granted to `service_role` for the same-day upsert; `price_sync_logs` with RLS
+  (select for `authenticated`, write for `service_role` only).
+- **Carrying existing rows forward**: dated by their Bangkok capture date. Rows a failed sync
+  had re-published (stale, same price as the row before) are deleted, because dated by when
+  they were copied they would claim a later day's price. Then the last capture per day is
+  kept. Remaining rows get `is_stale = false`.
+- **Tests**: `supabase/tests/price-history.test.ts` — the carry-forward against seeded rows
+  (applied to a database stopped just before `0008`), uniqueness, same-day upsert, another
+  source on the same day, THB only, default date, view ordering, sync-log read/write rights and
+  constraints. `schema.test.ts` updated for the new table and indexes.
+
+### Task 19.2 — The `market-data` function
+- Yahoo quotes carry `priceDate` from `regularMarketTime` in Bangkok; a quote without a trade
+  time is refused. Pure rules in `_shared/prices.ts`: `bangkokDate`, `priceIsPlausible`
+  (rejects a move over 50% against the previous price), `syncStatus`, `describeFailures`.
+- No quote, or an implausible one, writes nothing; every run is logged; the cooldown counts
+  from the last logged run, since a failed run no longer leaves a price row to count from.
+- **Tests**: `supabase/tests/prices.test.ts`, `yahoo.test.ts` (dating, undated refusal).
+
+### Task 19.3 — The web app
+- `MarketPrice.priceDate`, `PriceInput.priceDate`, `Position.priceDate`; staleness from
+  `price_date`; the stock page states the day a price describes.
+- **Tests**: `use-latest-prices.test.ts` (judged by price date, not fetch time),
+  `StockDetailPage.test.tsx` (date shown).
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 506 tests across 51 files ✅ ·
+build ✅.
+**Not verified, and order matters**: apply `0008` and redeploy `market-data` **together**
+(`supabase db push`, then `supabase functions deploy market-data`). The app selects
+`price_date`, so it needs the migration; the old function inserts without an upsert, so a second
+sync on the same day would fail against the new unique key until the function is redeployed.
+
+## PHASE 20 — Assets & Adapters
+
+### Task 20.1 — Asset register (`0009_asset_classes.sql`)
+- `asset_class`, `unit`, `currency` (THB), `provider_symbol` on `stocks`; `market` widened to
+  `SET` · `FUND` · `GOLD` with one market and one unit per class enforced; `GOLD965` seeded;
+  `latest_market_prices` carries `asset_class`. Funds deferred until their `proj_id` can be
+  confirmed with a live key. **Tests**: `asset-classes.test.ts`.
+
+### Task 20.2 — Adapters
+- `_shared/gold.ts` (tested against a response recorded 2026-12-10), `_shared/sec.ts`
+  (**not** checked against a live response), per-class routing in `market-data`, per-class
+  plausibility band, "source not configured" for a missing key. **Tests**: `gold.test.ts`,
+  `sec.test.ts`, `prices.test.ts`.
+
+### Task 20.3 — Type-checking the functions
+- The Deno entry points were never type-checked. `supabase/tsconfig.functions.json` with a
+  minimal Deno declaration now runs in `npm run typecheck`; it found a real error on its first
+  run. `resolveServiceKey` moved to `_shared/service-key.ts`.
+
+### Task 20.4 — Units and classes in the UI
+- `Stock`, `PositionInput` and `Position` carry `assetClass` and `unit`; the purchase form, stock
+  page, holdings list and delete dialog use the asset's unit; class badges on the stock page and
+  register; a fund's NAV shown to 4 decimals; staleness lag per class (`maxPriceLagFor`: funds 2
+  business days, others 1).
+
+### Task 20.5 — Manual price entry
+- `manual-price` Edge Function with pure validation (`_shared/manual-price.ts`), and a
+  closed-by-default form on the stock page with the same rules client-side
+  (`validateManualPriceDraft`). Price sources are named in words.
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ (now including the functions) · lint ✅ · 593
+tests across 56 files ✅ · build ✅.
+**Not verified**: nothing is deployed. Deploy order: `supabase db push` (0008, 0009), then
+`functions deploy market-data` and `functions deploy manual-price`, then set `SEC_API_KEY`. The
+SEC adapter's request parameters and response shape are unconfirmed until a key exists; a
+mismatch costs a missing fund price, never a wrong one. Average cost and price per unit are
+still rounded to 2 decimals for funds.
+
+## PHASE 21 — Dividends Menu
+
+### Task 21.1 — Table (`0010_dividends.sql`)
+- `dividends` with `user_id default auth.uid()`, positive `numeric(18,2)` amount, pay date not in
+  the future, note ≤ 200 characters, `updated_at` trigger, owner-only RLS on all four commands.
+  **Tests**: `supabase/tests/dividends.test.ts` (ownership, forging an owner, constraints, RLS
+  for select/update/hand-over/delete, anon denied).
+
+### Task 21.2 — Calculation
+- `PositionInput.dividends`; `Position` and `Portfolio` gain `dividendIncome`, `totalReturn`,
+  `totalReturnPercent`; `sumMoney` exported. Coverage stays at 100% of statements.
+
+### Task 21.3 — The menu
+- `/dividends` page in the navigation: list, total, add/edit/delete dialogs, only held assets
+  offered; `validateDividend` in `packages/shared`; stock page shows dividends received and total
+  return once one exists. **Tests**: `DividendsPage.test.tsx` (8), `use-portfolio.test.ts`,
+  `StockDetailPage.test.tsx`, `validation.test.ts`.
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 638 tests across 58 files ✅ ·
+build ✅.
+**Not verified**: `0010` is not applied to the live project (`supabase db push`).
+**Deferred to Phase 22**: dividends on the dashboard overview, and dividends in the CSV/XLSX
+export — the export is still purchases only.
+
+## PHASE 22 — Dashboard
+
+### Task 22.1 — Calculation
+- `allocationByClass`, `valueSeries` (`packages/calculation/src/analytics.ts`) and
+  `rangeStartDate` (`packages/shared`), all test-first. Coverage stays at 100% of statements.
+
+### Task 22.2 — Overview and allocation
+- Overview card: value · invested · unrealised P/L with return % · dividend income · total return
+  with %. `ClassAllocationPanel` beside the holdings ring.
+
+### Task 22.3 — Value over time
+- `usePriceHistory`, `toHoldingHistories`, `ValueChart`, `PortfolioValuePanel` with 1M/3M/6M/1Y/All;
+  replaces `InvestedPanel`, which is removed with its phrases.
+
+### Task 22.4 — Performance table and sync history
+- `AssetPerformanceTable` (quantity in its unit, average cost, price at class precision, value,
+  P/L, return, price date with stale/missing marking); `SyncLogPanel` over the last five
+  `price_sync_logs` rows. Summary card loses its total-quantity row.
+
+### Task 22.5 — Export
+- XLSX gains a Dividends sheet and Dividend Income; Summary leaves quantity and average cost blank
+  across several assets.
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 667 tests across 64 files ✅ ·
+build ✅.
+**Not verified**: the dashboard has not been looked at in a browser signed in (the same limit as
+Phases 13–14), and nothing from Phases 19–22 is deployed. Value history only exists from the
+first sync after `0008` is applied.
+
+## PHASE 23 — Review Fixes
+
+A review of the V2 changes (`docs/specs/security-review.md` §8) found five things to fix before
+deploying. Each fix was written test-first.
+
+- **23.1** `react-router` 7.18.2 → 7.18.7 (production `npm audit` 0).
+- **23.2** Migration `0011_bangkok_dates.sql`: `public.bangkok_date()`; both "not in the future"
+  constraints use it. **Tests**: `bangkok-dates.test.ts`.
+- **23.3** Paging past 1,000 rows: `apps/web/src/lib/fetch-all.ts` for transactions, the asset
+  register, dividends and price history; `_shared/paging.ts` for the holdings read in
+  `market-data`. **Tests**: `fetch-all.test.ts`, `paging.test.ts`, `data-access.test.ts`.
+- **23.4** `market-data` requires a signed-in caller and no longer returns key or error-code
+  details; `bearerToken` shared with `manual-price`. **Tests**: `http.test.ts`.
+- **23.5** `priceInRange` per asset class, applied before the change band in sync and to typed
+  prices. **Tests**: `prices.test.ts`.
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 702 tests across 68 files ✅ · build ✅
+· `npm audit --omit=dev` 0.
+**Not verified**: not deployed. Deploy as for Phases 19–22 — `supabase db push` now also applies
+`0011`, and both functions must be redeployed.
+
+## PHASE 24 — Hardening
+
+From the second review (`docs/specs/security-review.md` §9).
+
+- **24.1** `OWNER_USER_ID` allowlist in `market-data` and `manual-price`, failing closed
+  (`_shared/owner.ts`). **Tests**: `owner.test.ts`.
+- **24.2** CSP and security headers: `apps/web/public/_headers` (new) and `web.config`.
+  **Tests**: `security-headers.test.ts`; the built app served under the policy in headless
+  Chromium showed no violation on the signed-out pages.
+- **24.3** Runbook: switch sign-up off and verify it, password policy, `OWNER_USER_ID`.
+- **24.4** Migration `0012_one_running_sync.sql` and reclaiming runs stuck over ten minutes.
+  **Tests**: `sync-lock.test.ts`.
+
+**Not verified**: not deployed; the signed-in pages have not been loaded under the CSP; whether
+sign-up is currently on in the live project is for the owner to check (runbook Step 4).
+
+## PHASE 25 — Last Review Items
+
+From the third review (`docs/specs/security-review.md` §10), each test-first.
+
+- **25.1** Migration `0013_exact_grants.sql`; the test database grants everything by default.
+  **Tests**: `grants.test.ts` (all four failed before `0013`).
+- **25.2** `AuthProvider` clears the query cache when the user changes. **Tests**:
+  `AuthProvider.test.tsx`.
+- **25.3** Edge Functions import `npm:@supabase/supabase-js@2.112.3`. **Tests**:
+  `pinned-imports.test.ts`.
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 733 tests across 73 files ✅ · build ✅
+· `npm audit --omit=dev` 0.
+**Not verified**: not deployed; `supabase db push` now applies `0008`–`0013`.
+
+## PHASE 26 — Password Changes
+
+From the fourth review (`docs/specs/security-review.md` §11), test-first.
+
+- **26.1** `passwordRecovery` in the auth context, set by the reset-email link
+  (`features/auth/recovery.ts`, read before supabase-js clears the hash) or the
+  `PASSWORD_RECOVERY` event, cleared on save or sign-out; the reset page shows its form only then
+  and `updatePassword` refuses otherwise. **Tests**: `recovery.test.ts`, `AuthProvider.test.tsx`,
+  `ForgotPasswordPage.test.tsx`.
+- **26.2** Reset form minimum 12 characters.
+- **26.3** `secure_password_change = true` in `config.toml`; runbook Step 4 turns it on in the
+  hosted dashboard.
+
+**Not verified**: the reset-email round trip against the live project (it needs a real email).
+
+## PHASE 27 — Recovery From the Signed Token
+
+From the fifth review (`docs/specs/security-review.md` §12). `features/auth/recovery.ts` reads
+the access token's `amr` claim; the URL hash and the `PASSWORD_RECOVERY` event no longer count.
+Fifteen-minute window, one change per link. **Tests**: `recovery.test.ts`,
+`AuthProvider.test.tsx` (including the spoof that passed under Phase 26).
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 753 tests across 74 files ✅ · build ✅.
+**Not verified**: the `amr` claim on a live reset-link session (see the review).
+
+## What remains for V2
+
+No planned code phase is left. Remaining:
+
+1. **Deploy and live checks** (owner, with the runbook): sign-up off and probed; secure password
+   change and a 12-character policy; `OWNER_USER_ID`; `db push` (`0008`–`0013`); both functions;
+   the web build. Then: a sync, a manual price, a dividend, an export, the signed-in pages under
+   the CSP, and one reset-email round trip.
+2. ~~**Mutual funds**~~ — done in Phase 28.
+3. **V2 Definition of Done** (`CLAUDE.md` §10.1) is then checked item by item against the live
+   project.
+
+## PHASE 28 — Mutual Funds Live
+
+The owner obtained an SEC subscription key; the adapter was checked against the live API
+(`docs/specs/market-data-providers.md`, "Measured with a key").
+
+- **28.1** `navUrl` sends `fund_class_name` (except a "main" fund); `NAV_LOOKBACK_DAYS` 10 → 45;
+  `204` handled as no price. **Tests**: `sec.test.ts` against responses recorded that day
+  (`supabase/tests/fixtures/`). The adapter's own functions were also run against the live API.
+- **28.2** Migration `0014_seed_funds.sql`: `SCBS&P500A` (`M0643_2555:SCBS&P500A`) and
+  `SCBNDQ(A)` (`M0311_2564:SCBNDQ(A)`). **Tests**: `asset-classes.test.ts`.
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 759 tests across 74 files ✅ · build ✅.
+**Known**: the SEC feed was fifteen days behind on 2026-12-10, so both funds will read as out of
+date until it catches up. **Not verified**: the deployed `market-data` with `SEC_API_KEY` set.
+

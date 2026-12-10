@@ -115,6 +115,8 @@ export function toneOf(state: SyncState): Tone {
  */
 const PROVIDER_LABEL: Record<string, string> = {
   yahoo: 'Yahoo Finance',
+  sec: 'SEC Open Data',
+  huasengheng: 'Hua Seng Heng',
   mock: 'Mock provider',
 };
 

@@ -17,7 +17,8 @@ owner actually made.
 
 ## 2. Product Purpose
 
-**DCAfolio — Personal Stock Portfolio Tracker.** Credit: NeOniTrouS. Version: V1.
+**DCAfolio — Personal Stock Portfolio Tracker.** Credit: NeOniTrouS. Version: V1 shipped,
+V2 in progress (§3.1).
 
 A personal, single-user web application where the owner records each real stock purchase, and
 the system derives the entire portfolio position automatically.
@@ -63,14 +64,37 @@ states.
 
 **Deployment** — GitHub, Cloudflare Pages, Supabase.
 
-## 4. Out of Scope for V1
+### 3.1 V2 scope (approved 2026-12-10)
+
+The owner's money is not only in SET stocks: there are DCA purchases of mutual funds such as
+`SCBS&P500A`, and gold bought by the baht-weight. A tracker that sees only part of the money
+cannot answer "what is all of it worth?", so V2 widens what is tracked while keeping every V1
+principle below.
+
+| Asset class | Quantity held in | Price used for value | Source |
+| --- | --- | --- | --- |
+| Thai SET stock | shares | closing price | Yahoo Finance (§8.1) |
+| Thai mutual fund | units | NAV per unit | SEC Open API (§8.3) |
+| Gold bar 96.5% | baht-weight (บาททองคำ) | Gold Traders Association buying price | Hua Seng Heng price API (§8.2) |
+
+Also in V2: manual price entry, price history with a price date, a sync log, **dividends
+recorded on their own menu**, allocation by asset class, and portfolio value over time.
+
+Prices are wanted **once a day**, not in real time. Correct cost and profit matter more than how
+often a price moves.
+
+## 4. Out of Scope
 
 US stocks · Crypto · ETF · Mutual funds · TFEX · Sell transactions · Dividend tracking ·
 Stock split · Tax calculation · Brokerage integration · Trading · Paid SET API requirement ·
 Multi-user administration · Complex RBAC · Subscription billing · Notifications ·
 Native mobile application · Advanced financial planning · Automated trading · Broker sync.
 
-The architecture stays extensible toward these, but none of them ship in V1. A request outside
+V2 takes *mutual funds* and *dividend tracking* off this list. Also still out of scope in V2,
+decided 2026-12-10: multi-currency and exchange rates, and separate fee recording (a fee stays
+inside the invested amount, as in V1).
+
+The architecture stays extensible toward these, but none of them ship. A request outside
 this list stops work and requires explicit approval (see `CLAUDE.md` §3.3).
 
 ## 5. Technology Direction
@@ -122,6 +146,9 @@ Consequences:
   recomputed from transactions.
 - Editing or deleting a transaction automatically changes every derived figure.
 - Market prices are cached separately and never mixed into the transaction record.
+- **Dividends are their own record**, not a kind of purchase. A dividend changes income, never
+  the cost or the quantity of a holding, so mixing it into the purchase list would make every
+  average-cost figure answer a question it was not asked.
 
 ## 8. Market Data Principle
 
@@ -170,9 +197,42 @@ What that decision does **not** relax:
 
 The full evaluation, the evidence behind it and the conditions for reversing it are in
 [`docs/specs/market-data-providers.md`](docs/specs/market-data-providers.md).
-- Failure path: provider fails -> use the latest cached successful price -> mark it stale ->
-  show last-updated time -> keep the dashboard functional. **Cached data is never presented as
-  real-time.**
+### 8.2 Accepted risk: the Hua Seng Heng gold price API
+
+Accepted by the owner on **2026-12-10**, on the same footing as §8.1.
+
+- `apicheckprice.huasengheng.com/api/Values/GetPriceSeacon` answers JSON with no key. It is
+  not offered as a public API: there is no documentation for outside use, no agreement and no
+  notice period.
+- Hua Seng Heng's terms of use (`huasengheng.com/terms-condition/`) say content may not be
+  reproduced, adapted, distributed or published for any purpose without written permission.
+  Storing the daily price in a private, single-user tracker is weighed and accepted as a risk;
+  **DCAfolio never republishes the price to anyone else.**
+- The value used is the **Gold Traders Association buying price** (`BidAssociation`), the price
+  a shop pays when the owner sells, so a holding is never valued at a price it could not be sold
+  for.
+- The same limits as §8.1 apply: server-side only, held assets only, once-a-day pace, never
+  fabricated, and withdrawing the decision falls back to manual price entry.
+
+### 8.3 The SEC Open API for mutual funds
+
+Official, documented, free for personal and commercial use, and the only source to pass every
+criterion in this section (evaluation in `docs/specs/market-data-providers.md`). It needs a
+subscription key, which is an Edge Function secret and never a `VITE_*` variable. NAV is
+published the business day after the date it describes, so a one-day lag is normal for a fund,
+not a failure.
+
+### 8.4 How old is too old
+
+Staleness is judged by the **date the price belongs to**, never by minutes since it was
+captured. A closing price is the right answer all evening; it becomes stale only when a newer
+business day's price should exist and does not. Each asset class has its own allowed lag
+(a fund NAV arrives a day later than a stock close).
+
+- Failure path: provider fails -> write nothing and log it -> the previous price stays ->
+  it is judged stale by its own date -> show its date and last-updated time -> keep the
+  dashboard functional. **An old price is never presented as a current one**, and never copied
+  forward under a newer date.
 - Market data must never block the rest of the project.
 
 ## 9. Security Principle
@@ -193,8 +253,10 @@ Exports exist so the owner's data is never trapped in the app.
 - Formats: **CSV** and **XLSX**.
 - Scopes: individual stock · monthly · yearly · all stocks / all time.
 - CSV columns: Date, Stock, Invested Amount, Shares, Price / Share.
-- XLSX: sheet 1 *Transactions* (same columns), sheet 2 *Summary* (total invested, total shares,
-  average cost, transaction count).
+- XLSX: sheet 1 *Transactions* (same columns), sheet 2 *Dividends* (date, asset, net amount,
+  note — same asset and period, by pay date), sheet 3 *Summary* (total invested, total quantity and average cost when the export covers one
+  asset — left blank across several, since shares, units and baht-weight do not add up —
+  transaction count, dividend income).
 - Every export is restricted to the authenticated user's own data.
 
 ## 11. Mobile Direction
@@ -211,6 +273,8 @@ Build **mobile-first**.
 ## 12. Engineering Principles
 
 1. **Derived, not stored.** Portfolio numbers are computed from transactions on demand.
+   A value is only compared against the cost of what was actually valued: a holding with no
+   price is excluded from profit/loss, never counted as a loss.
 2. **Decimal-safe money.** Authoritative financial math never relies on raw float arithmetic.
    Division by zero is handled explicitly and never produces `NaN` or `Infinity`.
 3. **Pure core, thin edges.** Calculation and types are pure and portable; React and Supabase

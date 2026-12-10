@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { hasErrors, validateTransaction, type TransactionDraft } from '../validation';
+import {
+  hasErrors,
+  validateDividend,
+  validateManualPriceDraft,
+  validateTransaction,
+  type TransactionDraft,
+} from '../validation';
 
 const TODAY = '2026-08-20';
 
@@ -103,5 +109,72 @@ describe('validateTransaction', () => {
       'stockId',
     ]);
     expect(hasErrors(errors)).toBe(true);
+  });
+});
+
+describe('validateManualPriceDraft', () => {
+  const TODAY = '2026-12-10';
+
+  it('accepts a positive price for today or earlier', () => {
+    expect(
+      validateManualPriceDraft({ priceDate: '2026-12-09', price: '60450' }, TODAY),
+    ).toEqual({});
+    expect(validateManualPriceDraft({ priceDate: TODAY, price: '12.3456' }, TODAY)).toEqual({});
+  });
+
+  it('accepts thousands separators', () => {
+    expect(validateManualPriceDraft({ priceDate: TODAY, price: '60,450.00' }, TODAY)).toEqual(
+      {},
+    );
+  });
+
+  it.each([
+    ['', 'manualPrice.priceRequired'],
+    ['0', 'manualPrice.pricePositive'],
+    ['-1', 'manualPrice.pricePositive'],
+    ['abc', 'manualPrice.pricePositive'],
+    ['1.23456', 'manualPrice.priceDecimals'],
+  ])('flags the price %j', (price, code) => {
+    expect(validateManualPriceDraft({ priceDate: TODAY, price }, TODAY)).toEqual({
+      price: code,
+    });
+  });
+
+  it.each([
+    ['', 'manualPrice.dateRequired'],
+    ['10/12/2026', 'manualPrice.dateRequired'],
+    ['2026-12-11', 'manualPrice.dateFuture'],
+  ])('flags the date %j', (priceDate, code) => {
+    expect(validateManualPriceDraft({ priceDate, price: '1' }, TODAY)).toEqual({
+      priceDate: code,
+    });
+  });
+});
+
+describe('validateDividend', () => {
+  const TODAY = '2026-12-10';
+  const VALID = { payDate: '2026-09-10', stockId: 'stock-ptt', amount: '1260.50', note: '' };
+
+  it('accepts a net amount received on or before today', () => {
+    expect(validateDividend(VALID, TODAY)).toEqual({});
+    expect(validateDividend({ ...VALID, payDate: TODAY }, TODAY)).toEqual({});
+  });
+
+  it.each([
+    ['payDate', '', 'dividend.payDateRequired'],
+    ['payDate', '10/09/2026', 'dividend.payDateRequired'],
+    ['payDate', '2026-12-11', 'dividend.payDateFuture'],
+    ['stockId', '', 'validation.selectStock'],
+    ['amount', '', 'dividend.amountRequired'],
+    ['amount', '0', 'dividend.amountPositive'],
+    ['amount', '-5', 'dividend.amountPositive'],
+    ['amount', '12.345', 'validation.moneyDecimals'],
+    ['note', 'x'.repeat(201), 'dividend.noteTooLong'],
+  ])('flags %s = %j', (field, value, code) => {
+    expect(validateDividend({ ...VALID, [field]: value }, TODAY)).toEqual({ [field]: code });
+  });
+
+  it('accepts a 200-character note', () => {
+    expect(validateDividend({ ...VALID, note: 'x'.repeat(200) }, TODAY)).toEqual({});
   });
 });

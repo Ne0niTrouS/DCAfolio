@@ -12,6 +12,7 @@ import {
   ListIcon,
   LogoutIcon,
   MenuIcon,
+  WalletIcon,
 } from '@/components/icons';
 import { mapAuthError } from '@/features/auth/auth-errors';
 import { useAuth } from '@/features/auth/use-auth';
@@ -27,6 +28,7 @@ const NAV_ITEMS: {
 }[] = [
   { to: '/', key: 'common.dashboard', icon: HomeIcon },
   { to: '/history', key: 'common.history', icon: ClockIcon },
+  { to: '/dividends', key: 'common.dividends', icon: WalletIcon },
   { to: '/stocks', key: 'common.stocks', icon: ListIcon },
   { to: '/export', key: 'common.export', icon: DownloadIcon },
 ];

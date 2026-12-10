@@ -91,3 +91,97 @@ export function validateTransaction(
 export function hasErrors(errors: TransactionFieldErrors): boolean {
   return Object.keys(errors).length > 0;
 }
+
+export type ManualPriceDraft = { priceDate: string; price: string };
+
+export type ManualPriceCode =
+  | 'manualPrice.dateRequired'
+  | 'manualPrice.dateFuture'
+  | 'manualPrice.priceRequired'
+  | 'manualPrice.pricePositive'
+  | 'manualPrice.priceDecimals';
+
+export type ManualPriceFieldErrors = Partial<Record<keyof ManualPriceDraft, ManualPriceCode>>;
+
+/** Matches the stored precision, `numeric(18, 4)`: enough for a fund's NAV. */
+const PRICE_DECIMALS = 4;
+
+/**
+ * Feedback for the manual-price form. The `manual-price` Edge Function applies
+ * the same rules and is the one that decides; this exists so a mistake is
+ * caught before a round trip.
+ */
+export function validateManualPriceDraft(
+  draft: ManualPriceDraft,
+  today: string,
+): ManualPriceFieldErrors {
+  const errors: ManualPriceFieldErrors = {};
+
+  const date = draft.priceDate.trim();
+  if (!ISO_DATE.test(date)) {
+    errors.priceDate = 'manualPrice.dateRequired';
+  } else if (date > today) {
+    errors.priceDate = 'manualPrice.dateFuture';
+  }
+
+  // "60,450.00" is how a price is read off a shop's board.
+  const price = draft.price.replace(/,/g, '').trim();
+  if (!price) {
+    errors.price = 'manualPrice.priceRequired';
+  } else if (!isPositiveDecimal(price)) {
+    errors.price = 'manualPrice.pricePositive';
+  } else if (decimalPlaces(price) > PRICE_DECIMALS) {
+    errors.price = 'manualPrice.priceDecimals';
+  }
+
+  return errors;
+}
+
+export type DividendDraft = {
+  payDate: string;
+  stockId: string;
+  /** Net cash received, THB. */
+  amount: string;
+  note: string;
+};
+
+export type DividendCode =
+  | 'dividend.payDateRequired'
+  | 'dividend.payDateFuture'
+  | 'validation.selectStock'
+  | 'dividend.amountRequired'
+  | 'dividend.amountPositive'
+  | 'validation.moneyDecimals'
+  | 'dividend.noteTooLong';
+
+export type DividendFieldErrors = Partial<Record<keyof DividendDraft, DividendCode>>;
+
+/** Matches the `dividends_note_length` constraint. */
+export const DIVIDEND_NOTE_MAX = 200;
+
+/** The database enforces the same rules; this turns them into sentences first. */
+export function validateDividend(draft: DividendDraft, today: string): DividendFieldErrors {
+  const errors: DividendFieldErrors = {};
+
+  const date = draft.payDate.trim();
+  if (!ISO_DATE.test(date)) {
+    errors.payDate = 'dividend.payDateRequired';
+  } else if (date > today) {
+    errors.payDate = 'dividend.payDateFuture';
+  }
+
+  if (!draft.stockId.trim()) errors.stockId = 'validation.selectStock';
+
+  const amount = draft.amount.trim();
+  if (!amount) {
+    errors.amount = 'dividend.amountRequired';
+  } else if (!isPositiveDecimal(amount)) {
+    errors.amount = 'dividend.amountPositive';
+  } else if (decimalPlaces(amount) > MONEY_DECIMALS) {
+    errors.amount = 'validation.moneyDecimals';
+  }
+
+  if (draft.note.length > DIVIDEND_NOTE_MAX) errors.note = 'dividend.noteTooLong';
+
+  return errors;
+}

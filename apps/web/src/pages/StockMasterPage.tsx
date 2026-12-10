@@ -11,7 +11,8 @@ import { useT } from '@/i18n/use-language';
 import { mapDataError } from '@/lib/errors';
 
 /**
- * The shared list of Thai SET symbols, searchable and paged.
+ * The shared asset register — Thai stocks, mutual funds and gold — searchable
+ * and paged.
  *
  * Read-only. Adding a symbol is a migration (`supabase/migrations/`), which
  * keeps the repository the definition of what production holds; the register
@@ -88,7 +89,12 @@ export function StockMasterPage() {
                     key={stock.id}
                     className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5"
                   >
-                    <span className="font-semibold text-ink">{stock.symbol}</span>
+                    <span className="flex items-baseline gap-2">
+                      <span className="font-semibold text-ink">{stock.symbol}</span>
+                      <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-xs text-ink-muted">
+                        {t(`assetClass.${stock.assetClass}`)}
+                      </span>
+                    </span>
                     <span className="min-w-0 flex-1 truncate text-right text-sm text-ink-muted">
                       {stock.nameTh}
                     </span>

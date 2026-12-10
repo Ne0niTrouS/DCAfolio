@@ -12,9 +12,9 @@ repository. Read it before touching any file.
 | Product | **DCAfolio** |
 | Subtitle | Personal Stock Portfolio Tracker |
 | Credit | NeOniTrouS |
-| Version | V1 |
+| Version | V1 shipped · **V2 in progress** (see §3.4) |
 | Purpose | Personal use (single user) |
-| Market | **Thai SET stocks only** |
+| Market | **Thai assets, priced in THB**: SET stocks · Thai mutual funds · gold bar 96.5% |
 | Repository root | this directory |
 
 DCAfolio records real stock purchases (DCA) and automatically derives the portfolio position:
@@ -64,6 +64,9 @@ Native mobile application · Advanced financial planning · Automated trading ·
 
 Keep the architecture extensible toward these, but **do not implement them**.
 
+V2 (§3.4) moves *mutual funds* and *dividend tracking* into scope, and adds *gold*. Everything
+else on this list stays out of scope.
+
 ### 3.3 Scope-control procedure
 
 Do not add a feature simply because it seems useful. If a request or an idea falls outside
@@ -76,6 +79,32 @@ section 3.1, **STOP** and report:
 5. Impact on free-tier cost.
 
 Then wait for explicit approval. Do not begin the work while waiting.
+
+### 3.4 V2 scope (approved by the owner 2026-12-10)
+
+V2 adds asset classes and price history on top of V1. Everything in §3.1 stays.
+
+In scope for V2:
+
+- **Asset classes**, all priced in THB:
+  - Thai SET stocks — closing price from Yahoo Finance (accepted risk, `context.md` §8.1).
+  - Thai mutual funds — NAV per unit from the SEC Open API (`api.sec.or.th`, official, needs a
+    subscription key held as an Edge Function secret).
+  - Gold bar 96.5% — held in **baht-weight (บาททองคำ)**, valued at the **Gold Traders
+    Association buying price** (`BidAssociation`) read from Hua Seng Heng's price API
+    (accepted risk, `context.md` §8.2).
+- **Price management**: one adapter per source behind the existing Edge Function; manual price
+  entry; manual sync; price history with a price date; no duplicate price for the same asset,
+  price date and source; sanity checks before storing; a sync log.
+- **Dividends**, recorded on their own menu, separate from purchases. Dividend income counts
+  toward total return.
+- **Dashboard**: overview, allocation by asset class, portfolio value over time, per-asset
+  performance, sync status and errors.
+
+Still out of scope in V2, decided 2026-12-10: US stocks and ETFs · cryptocurrency ·
+multi-currency and exchange rates · sell transactions and realised P/L · separate fee
+recording. The schema stays open to them (e.g. a `currency` column constrained to `THB`), but
+none of them is implemented.
 
 ---
 
@@ -253,6 +282,25 @@ production verification completed.
 `docs/plans/implementation-plan.md`, `README.md` all complete and consistent.
 
 Do not say "V1 complete" until all of the above are verified.
+
+### 10.1 Additional Definition of Done (V2)
+
+**Assets** — Thai stocks, mutual funds and gold can each be held, priced and valued · units are
+shown per class (shares / units / baht-weight).
+
+**Prices** — each adapter works or fails visibly · manual price entry works · price history is
+kept with a price date · no duplicate per asset, date and source · abnormal prices are rejected
+· sync log records every run.
+
+**Dividends** — add/edit/delete works · dividend income appears in total return.
+
+**Correctness** — a portfolio with an unpriced holding never reports a loss it does not have ·
+staleness is judged by price date, not by minutes since capture.
+
+**Dashboard** — allocation by asset class · value over time (1M/3M/6M/1Y/All) · asset
+performance table · sync status.
+
+Do not say "V2 complete" until all of the above are verified.
 
 ---
 

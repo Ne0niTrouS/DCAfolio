@@ -1,9 +1,18 @@
 import { pricePerShare } from '@dcafolio/calculation';
-import { UNAVAILABLE, formatDate, formatMoney, formatShares } from '@dcafolio/shared';
+import {
+  UNAVAILABLE,
+  formatDate,
+  formatMoney,
+  formatShares,
+  priceDecimals,
+  todayIsoDate,
+} from '@dcafolio/shared';
 import { Link, useParams } from 'react-router-dom';
 
 import { SignedMoney, SignedPercent } from '@/components/SignedValue';
 import { EmptyState, ErrorState } from '@/components/states';
+import { ManualPriceForm } from '@/features/market-data/ManualPriceForm';
+import { providerLabel } from '@/features/market-data/market-status';
 import { StockDetailSkeleton } from '@/features/portfolio/StockDetailSkeleton';
 import { usePortfolio } from '@/features/portfolio/use-portfolio';
 import { useT } from '@/i18n/use-language';
@@ -53,6 +62,8 @@ export function StockDetailPage() {
     );
   }
 
+  const hasDividends = Number(position.dividendIncome) > 0;
+
   const purchases = transactions.filter(
     (transaction) => transaction.stockId === position.stockId,
   );
@@ -61,11 +72,16 @@ export function StockDetailPage() {
     <section className="flex flex-col gap-5">
       <header>
         <h1 className="text-3xl font-semibold tracking-tight text-ink">{position.symbol}</h1>
-        <p className="mt-1 text-sm text-ink-muted">{position.nameTh}</p>
+        <p className="mt-1 text-sm text-ink-muted">
+          {position.nameTh}
+          <span className="ml-2 rounded-full bg-surface-sunken px-2 py-0.5 text-xs text-ink-muted">
+            {t(`assetClass.${position.assetClass}`)}
+          </span>
+        </p>
       </header>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Figure label={t('stock.shares')}>
+        <Figure label={t(`quantity.${position.unit}`)}>
           <span className="tnum text-ink">{formatShares(position.totalShares)}</span>
         </Figure>
         <Figure label={t('stock.totalInvested')}>
@@ -75,7 +91,9 @@ export function StockDetailPage() {
           <span className="tnum text-ink">{formatMoney(position.averageCost)}</span>
         </Figure>
         <Figure label={t('stock.currentPrice')}>
-          <span className="tnum text-ink">{formatMoney(position.currentPrice)}</span>
+          <span className="tnum text-ink">
+            {formatMoney(position.currentPrice, priceDecimals(position.assetClass))}
+          </span>
         </Figure>
         <Figure label={t('stock.currentValue')}>
           <span className="tnum text-ink">{formatMoney(position.currentValue)}</span>
@@ -86,6 +104,24 @@ export function StockDetailPage() {
         <Figure label={t('stock.return')}>
           <SignedPercent value={position.returnPercent} />
         </Figure>
+        {/* Only once a dividend exists: before that, total return is the
+            profit/loss above under another name, and printing one number
+            twice makes the page look like it holds two facts. */}
+        {hasDividends ? (
+          <>
+            <Figure label={t('stock.dividendIncome')}>
+              <span className="tnum text-ink">{formatMoney(position.dividendIncome)}</span>
+            </Figure>
+            <Figure label={t('stock.totalReturn')}>
+              <span className="flex flex-col">
+                <SignedMoney value={position.totalReturn} />
+                <span className="text-sm">
+                  <SignedPercent value={position.totalReturnPercent} />
+                </span>
+              </span>
+            </Figure>
+          </>
+        ) : null}
         <Figure label={t('stock.allocation')}>
           <span className="tnum text-ink">
             {position.allocationPercent === null
@@ -99,10 +135,16 @@ export function StockDetailPage() {
         {position.priceStatus === 'missing'
           ? t('stock.noPriceCaptured')
           : t(position.priceStatus === 'stale' ? 'stock.priceFromCached' : 'stock.priceFrom', {
-              provider: position.provider ?? UNAVAILABLE,
+              provider:
+                position.provider === 'manual'
+                  ? t('manualPrice.sourceName')
+                  : (providerLabel(position.provider) ?? UNAVAILABLE),
+              date: formatDate(position.priceDate),
               time: relative(position.priceCapturedAt),
             })}
       </p>
+
+      <ManualPriceForm stockId={position.stockId} unit={position.unit} today={todayIsoDate()} />
 
       <section aria-labelledby="purchase-history-heading">
         <h2
@@ -121,10 +163,10 @@ export function StockDetailPage() {
               <span className="tnum text-ink-muted">{formatDate(purchase.purchaseDate)}</span>
               <span className="tnum text-ink">{formatMoney(purchase.investedAmount)}</span>
               <span className="tnum text-ink-muted">
-                {formatShares(purchase.shares)} {t('common.sharesUnit')}
+                {formatShares(purchase.shares)} {t(`unit.${position.unit}`)}
               </span>
               <span className="tnum text-ink-muted">
-                {t('purchase.perShare', {
+                {t(`per.${position.unit}`, {
                   value: formatMoney(pricePerShare(purchase.investedAmount, purchase.shares)),
                 })}
               </span>

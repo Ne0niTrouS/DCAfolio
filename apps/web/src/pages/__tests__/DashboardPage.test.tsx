@@ -1,3 +1,4 @@
+import { bangkokDate } from '@dcafolio/shared';
 import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -27,7 +28,7 @@ vi.mock('@/lib/supabase', () => ({
       const builder: Record<string, unknown> = {
         then: (resolve: (value: unknown) => unknown) => Promise.resolve(resolve(respond())),
       };
-      for (const method of ['select', 'eq', 'gte', 'lte', 'order']) {
+      for (const method of ['select', 'eq', 'gte', 'lte', 'order', 'in', 'limit', 'range']) {
         builder[method] = () => builder;
       }
       return builder;
@@ -42,6 +43,8 @@ const STOCK_ROW = {
   symbol: 'CPALL',
   name_th: 'บริษัท ซีพี ออลล์ จำกัด (มหาชน)',
   market: 'SET',
+  asset_class: 'thai_stock',
+  unit: 'share',
   is_active: true,
 };
 
@@ -64,6 +67,8 @@ function priceRow(overrides: Record<string, unknown> = {}) {
     price: '65.00',
     provider: 'mock',
     captured_at: new Date().toISOString(),
+    // Today in Bangkok, so the price reads as current whenever the suite runs.
+    price_date: bangkokDate(new Date()),
     is_stale: false,
     ...overrides,
   };
@@ -148,7 +153,9 @@ describe('DashboardPage', () => {
     state.prices = [priceRow()];
     render();
 
-    expect(await screen.findByText(phrase('dashboard.notEnoughHistory'))).toBeInTheDocument();
+    // No value history yet, and one purchase date is not a trend either.
+    expect(await screen.findByText(phrase('dashboard.valueHistoryHint'))).toBeInTheDocument();
+    expect(screen.getByText(phrase('dashboard.noChartData'))).toBeInTheDocument();
   });
 
   it('signs a loss explicitly rather than relying on colour', async () => {
@@ -175,7 +182,7 @@ describe('DashboardPage', () => {
 
   it('labels a cached price instead of passing it off as live', async () => {
     state.transactions = [TRANSACTION_ROW];
-    state.prices = [priceRow({ captured_at: '2026-08-19T09:00:00.000Z' })];
+    state.prices = [priceRow({ price_date: '2026-08-19' })];
     render();
 
     expect(await screen.findByText(phrase('market.cachedBadge'))).toBeInTheDocument();

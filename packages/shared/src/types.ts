@@ -1,4 +1,4 @@
-import type { Market } from './constants';
+import type { AssetClass, AssetUnit, Market } from './constants';
 
 /**
  * Domain types shared by the web app, the calculation engine and any future
@@ -11,6 +11,8 @@ export type Stock = {
   symbol: string;
   nameTh: string;
   market: Market;
+  assetClass: AssetClass;
+  unit: AssetUnit;
   isActive: boolean;
 };
 
@@ -31,6 +33,22 @@ export type Transaction = {
 /** A transaction with its stock resolved, as the UI and exports need it. */
 export type TransactionWithStock = Transaction & { stock: Stock };
 
+/** Income only: a dividend never changes the quantity or the cost of a holding. */
+export type Dividend = {
+  id: string;
+  userId: string;
+  stockId: string;
+  /** ISO calendar date, `YYYY-MM-DD`. */
+  payDate: string;
+  /** Decimal string, THB, net of withholding tax. */
+  amount: string;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type DividendWithStock = Dividend & { stock: Stock };
+
 /**
  * How much a displayed price can be trusted.
  * - `fresh`   captured recently by the configured provider
@@ -45,8 +63,10 @@ export type MarketPrice = {
   /** Decimal string, THB. */
   price: string;
   provider: string;
-  /** ISO timestamp. */
+  /** ISO timestamp of when DCAfolio fetched it. */
   capturedAt: string;
+  /** Business day the price describes, `YYYY-MM-DD` (Bangkok). */
+  priceDate: string;
   status: PriceStatus;
 };
 

@@ -96,3 +96,10 @@ export function netAmounts(entries: readonly AmountAndShares[]): {
 
   return { totalInvested: roundMoney(invested), totalShares: roundShares(shares) };
 }
+
+/** Sums money amounts, e.g. dividends received. `field` names a bad input. */
+export function sumMoney(amounts: readonly NumericInput[], field = 'amount'): string {
+  let total = parseDecimal('0');
+  for (const amount of amounts) total = add(total, parseDecimal(amount, field));
+  return roundMoney(total);
+}

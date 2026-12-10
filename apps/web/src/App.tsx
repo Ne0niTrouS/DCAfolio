@@ -23,6 +23,9 @@ const HistoryPage = lazy(() =>
 const StockDetailPage = lazy(() =>
   import('@/pages/StockDetailPage').then((module) => ({ default: module.StockDetailPage })),
 );
+const DividendsPage = lazy(() =>
+  import('@/pages/DividendsPage').then((module) => ({ default: module.DividendsPage })),
+);
 const ExportPage = lazy(() =>
   import('@/pages/ExportPage').then((module) => ({ default: module.ExportPage })),
 );
@@ -47,6 +50,7 @@ export function App() {
         >
           <Route path="/" element={<DashboardPage />} />
           <Route path="/history" element={<HistoryPage />} />
+          <Route path="/dividends" element={<DividendsPage />} />
           <Route path="/stocks/:symbol" element={<StockDetailPage />} />
           <Route path="/stocks" element={<StockMasterPage />} />
           <Route path="/export" element={<ExportPage />} />
