@@ -1,7 +1,7 @@
 # Market Data Provider Evaluation
 
 First evaluated: **2026-08-20**. Revised: **2026-08-27**. Mutual-fund appendix added:
-**2026-12-09**. Decision owner: DCAfolio (personal project).
+**2026-12-09**. Gold appendix added and V2 sources decided: **2026-12-10**. Decision owner: DCAfolio (personal project).
 Related: [`design.md`](design.md) §9 · [`../../context.md`](../../context.md) §8
 
 ## Decision
@@ -191,6 +191,35 @@ Separately, and independent of any API: a fund purchase is placed in baht before
 known, which the `shares > 0` constraint on `transactions` does not allow. That is a product
 decision, not a data-source one.
 
+## Appendix: V2 decision (2026-12-10)
+
+The owner chose the sources for V2: Thai stocks stay on **Yahoo**; mutual funds use the **SEC
+Open API** above, valued at NAV (`last_val`) for now; gold uses **Hua Seng Heng**, evaluated
+below. US stocks, ETFs, crypto and exchange rates are deferred, so no provider for them is chosen.
+
+## Appendix: Hua Seng Heng gold price API
+
+Measured **2026-12-10** with `curl` from a cloud session.
+
+| Question | Result |
+| --- | --- |
+| Is there an API rather than a page to scrape? | Yes. `GET https://apicheckprice.huasengheng.com/api/Values/GetPriceSeacon` (also on `apicheckpricev3.`) answers `200 application/json`. An ASP.NET help page lists it at `/Help`. |
+| Is a key or a browser `User-Agent` needed? | No to both — plain `curl` gets `200`. |
+| What does it carry? | `Bid965` / `Ask965` (Hua Seng Heng's own 96.5% bar price), `BidAssociation` / `AskAssociation` (the Gold Traders Association price), each with its own `LastUpdate…` timestamp, plus `IsHoliday`. Numbers, not strings. Sample: `BidAssociation 60500`, `AskAssociation 60700`, `LastUpdateAssociation 2026-12-10T09:54:51.687`. |
+| Unit and currency | Baht per baht-weight of 96.5% gold bar. Not stated by the API; matches the published prices. |
+| History | **None.** Only the current price. History is whatever DCAfolio records daily; earlier days need manual entry. |
+| Market state | `GET /api/Values/GetMarketStatus` → `{"MarketStatus":"ON"}`. |
+| `robots.txt` | `Disallow: */?orderby=` only. |
+| CORS | `Access-Control-Allow-Origin: *` — irrelevant, since only the Edge Function calls it. |
+
+Against the criteria: available ✅, free ✅, key understood ✅ (none), no HTML scraping ✅ — but
+**terms ❌ and personal use ❌**. The site's terms
+(`https://www.huasengheng.com/terms-condition/`) state that content *"ไม่อาจจะกระทำซ้ำ ดัดแปลง
+แก้ไข จำแนกแจกจ่าย หรือตีพิมพ์โดยบุคคลใด ๆ ไม่ว่าเพื่อวัตถุประสงค์ใด โดยไม่ได้รับอนุญาตเป็นลายลักษณ์อักษร
+จากบริษัท"*, and the endpoint is not offered for outside use. **Adopted as an accepted risk**
+(`context.md` §8.2): server-side only, held assets only, once a day, never republished, with
+manual entry as the fallback.
+
 ## Sources
 
 - [Twelve Data pricing](https://twelvedata.com/pricing)
@@ -200,6 +229,8 @@ decision, not a data-source one.
 - [Marketstack product page](https://marketstack.com/product)
 - [The Stock Exchange of Thailand](https://www.set.or.th/en/home)
 - [`UncleEngineer/ThaiStock`](https://github.com/UncleEngineer/ThaiStock)
+- [Hua Seng Heng price API help](https://apicheckprice.huasengheng.com/Help) and
+  [terms of use](https://www.huasengheng.com/terms-condition/)
 - [SEC Open Data](https://secopendata.sec.or.th/) and its
   [developer guide](https://secopendata.sec.or.th/sec-open-apis)
 - Yahoo Finance: no published API documentation exists. Everything in the table above was

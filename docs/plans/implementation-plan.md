@@ -38,6 +38,11 @@ npm run build     # when the phase touched apps/web
 | 15 | Searchable Pickers & Stock Master | ⚠️ Superseded by Phase 17 — the add-stock half was removed |
 | 16 | Real Prices & Sync | ✅ Complete (verified against the live project) |
 | 17 | Dashboard Clarity, Skeletons & Read-Only Register | ✅ Complete |
+| 18 | V2 — Scope Documents & Correctness Fixes | 🟡 In progress |
+| 19 | V2 — Price Foundation (price date, no duplicates, sync log) | ⏳ Planned |
+| 20 | V2 — Assets & Adapters (funds via SEC, gold via HSH, manual price) | ⏳ Planned |
+| 21 | V2 — Dividends Menu | ⏳ Planned |
+| 22 | V2 — Dashboard (allocation by class, value over time, sync log) | ⏳ Planned |
 
 ---
 
@@ -942,3 +947,71 @@ stock register is for.
 **Expected result**: a dashboard that answers what was invested, what it is worth and whether that
 is up or down without repeating itself, states plainly how old its prices are, and never draws a
 line it cannot support with data.
+
+---
+
+# V2 — Multi-asset pricing and dividends
+
+Approved by the owner 2026-12-10. Scope: `CLAUDE.md` §3.4 · `context.md` §3.1 · design:
+`design.md` §16. Decisions taken that day: Thai stocks from Yahoo; mutual funds from the SEC
+Open API, valued at NAV; gold from Hua Seng Heng, held in baht-weight and valued at the Gold
+Traders Association buying price (accepted risk, `context.md` §8.2); dividends on their own
+menu; US stocks, ETFs, crypto, exchange rates, sells and fees deferred.
+
+## PHASE 18 — Scope Documents & Correctness Fixes
+
+**Objective**: put the V2 scope in writing before any V2 code, and fix the two V1 defects that
+V2 would otherwise make visible on the first day.
+
+### Task 18.1 — Scope documents
+- **Files**: `CLAUDE.md`, `context.md`, `docs/specs/design.md`,
+  `docs/specs/market-data-providers.md`, this file.
+- **Details**: V2 scope and its out-of-scope list; the Hua Seng Heng accepted risk with the
+  terms-of-use wording that makes it a risk; date-based staleness; the V2 design (§16).
+
+### Task 18.2 — Profit/loss with an unpriced holding
+- **Defect**: `computePortfolio` subtracted the cost of *every* position from the value of the
+  *priced* positions only. With CPALL priced at ฿81,562.50 and PTT unpriced, the portfolio
+  reported a ฿16,937.50 loss that did not exist. Each new fund or gold holding starts unpriced,
+  so V2 would show this on day one.
+- **Fix**: `Portfolio.pricedInvested`; profit/loss and return % compare value with it. The
+  dashboard's value-versus-cost bar uses it too.
+- **Tests (written failing first)**: partial pricing reports profit on the priced positions only;
+  return % uses the priced cost; nothing priced still gives `null`.
+
+### Task 18.3 — Staleness by date, not by minutes
+- **Defect**: any price older than 30 minutes was shown as stale, and the Edge Function flagged
+  every quote fetched while the SET was closed as stale. A closing price read in the evening —
+  exactly the once-a-day price V2 wants — was therefore always labelled out of date.
+- **Fix**: `isPriceDateCurrent` / `bangkokDate` in `packages/shared` (pure); the web app judges a
+  price by its Bangkok date against `PRICE_MAX_LAG_BUSINESS_DAYS`; the Edge Function sets
+  `is_stale` only on a re-published cache entry. `MARKET_PRICE_STALE_AFTER_MINUTES` and
+  `staleFromMarketState` are removed.
+- **Tests (written failing first)**: weekday and weekend lags, Bangkok date across UTC midnight,
+  invalid dates, read-time status.
+
+## PHASE 19 — Price Foundation
+
+`price_date` and `currency` on `market_prices`, `UNIQUE (stock_id, price_date, provider)`,
+same-day upsert, failure writes nothing, sanity band per class, `price_sync_logs`, view ordered
+by price date. Yahoo dates its price from `regularMarketTime`. Staleness reads `price_date`.
+
+## PHASE 20 — Assets & Adapters
+
+`asset_class`, `currency`, `provider_symbol`, `unit` on `stocks`; adapters for the SEC NAV
+endpoint (needs the owner's subscription key as an Edge Function secret) and the Hua Seng Heng
+gold endpoint; manual price entry through the Edge Function; register and forms show the unit
+per class (shares / units / baht-weight); seed `SCBS&P500A`, `SCB NQ` once their `proj_id`
+is confirmed with a live key, and gold 96.5%.
+
+## PHASE 21 — Dividends Menu
+
+`dividends` table with owner-only RLS on all four commands; its own page with add/edit/delete;
+dividend income in the calculation package and in total return; export.
+
+## PHASE 22 — Dashboard
+
+Overview (value, invested, unrealised P/L, dividend income, total return %); allocation by asset
+class; value over time for 1M/3M/6M/1Y/All computed from transactions and price history;
+per-asset performance table with last price date; sync log panel.
+

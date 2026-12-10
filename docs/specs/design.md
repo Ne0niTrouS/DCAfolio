@@ -1,6 +1,8 @@
-# DCAfolio — Product & Technical Design (V1)
+# DCAfolio — Product & Technical Design (V1, extended by V2)
 
-Status: authoritative design spec for V1.
+Status: authoritative design spec for V1. §16 records the V2 design; where §16 and an earlier
+section differ, §16 describes the target and the earlier section the code as it stands until the
+named V2 phase lands.
 Related: [`../../CLAUDE.md`](../../CLAUDE.md) · [`../../context.md`](../../context.md) ·
 [`../plans/implementation-plan.md`](../plans/implementation-plan.md)
 
@@ -245,9 +247,11 @@ it is always derived, so it can never disagree with the amount and share count.
 One row per successful capture (append-only history). The current price of a stock is the row
 with the greatest `captured_at`, exposed through the view `latest_market_prices`.
 
-`is_stale` is written `true` when a capture is known to be a re-publication of an older value.
-The UI additionally treats any price older than `MARKET_PRICE_STALE_AFTER_MINUTES` (default 30)
-as stale at read time, so staleness is correct even if nothing has written recently.
+`is_stale` is written `true` only when a capture is a re-publication of an older value. The UI
+additionally decides staleness at read time **by the date the price belongs to** (§16.4): a price
+is current when that date is no more than `PRICE_MAX_LAG_BUSINESS_DAYS` business days behind
+today in Bangkok. Until `price_date` exists (Phase 19) the date of `captured_at` in Bangkok
+stands in for it.
 
 ### 3.5 Indexes
 
@@ -359,6 +363,11 @@ percentages.
 Portfolio `currentValue` sums only positions that have a usable price. If any position lacks a
 price, the portfolio result carries `hasIncompletePricing = true`, and the UI labels the figure
 as partial rather than presenting it as a complete valuation.
+
+Portfolio `profitLoss` and `returnPercent` compare that value with **`pricedInvested`** — the
+cost of the positions that were valued — never with `totalInvested`. Subtracting the cost of an
+unpriced holding from a value that does not include it reports a loss that does not exist.
+`totalInvested` still answers "how much have I put in" and includes every position.
 
 ### 5.4 Public API (shape)
 
@@ -583,10 +592,8 @@ Edge Function `market-data` (invoked by the Sync button on the dashboard)
    → cooldown: newest cached `captured_at` younger than SYNC_COOLDOWN_MINUTES (15)?
         yes → return { skipped: true, retryInMinutes } and do NOT call the provider
    → provider.getQuotes(held symbols)
-   → success: insert into market_prices
-        is_stale = false  while the SET is open
-        is_stale = true   otherwise — a quote fetched while the market is shut is
-                          the previous close however fresh the request was
+   → success: insert into market_prices with is_stale = false — a closing price
+              fetched after the close is the right price, not an old one
    → failure: re-publish the last successful row with is_stale = true
 ```
 
@@ -600,7 +607,7 @@ nothing and would otherwise reach the provider on every page load.
 `captured_at` means *when DCAfolio captured it*, not when the exchange traded it.
 `latest_market_prices` picks the newest row by that column, so writing the exchange's own trade
 time would sort a freshly fetched closing price behind an older row and hand the dashboard the
-wrong number. How current the price itself is travels on `is_stale`.
+wrong number. How current the price itself is judged at read time, by date (§3.4).
 
 ### 9.3.1 Sync button
 
@@ -612,7 +619,6 @@ like one that worked:
 | --- | --- |
 | Fresh prices written | `market.syncDone` |
 | Some fresh, some cached | `market.syncPartial` |
-| All cached, market closed | `market.syncCached` |
 | All cached, provider unreachable | `market.syncFailed` |
 | Cooldown refused the request | `market.syncSkipped` (with the minutes left) |
 | Nothing held to price | `market.syncNothing` |
@@ -894,7 +900,7 @@ The architecture is prepared for, but V1 deliberately does not implement:
 - **Sell transactions / realised P&L** — add a `type` column to `transactions` and extend the
   calculation package; the position aggregator is already the single place that would change.
 - **Dividends, stock splits** — new tables plus new calculation inputs; the transaction model
-  stays authoritative.
+  stays authoritative. *Dividends moved into V2 (§16.5); stock splits remain out of scope.*
 - **A real market-data provider** — drop-in implementation of `MarketDataProvider`; nothing
   else changes.
 - **REST API / React Native (Expo) client** — reuses `packages/calculation` and
@@ -926,3 +932,78 @@ No UPDATE and no DELETE anywhere. Neither function needs them, and a service-rol
 kind would pass straight through the policies protecting a user's own records.
 `supabase/tests/service-role.test.ts` holds the schema to exactly this list, including the two
 absences.
+
+---
+
+## 16. V2 — Multi-asset pricing and dividends
+
+Approved 2026-12-10 (`CLAUDE.md` §3.4, `context.md` §3.1). Built in phases 18–22 of the
+implementation plan. Everything stays in THB.
+
+### 16.1 Assets
+
+`stocks` becomes the asset register rather than a second table beside it (Phase 20):
+
+| Column | Notes |
+| --- | --- |
+| `asset_class` | `thai_stock` · `mutual_fund` · `gold` |
+| `currency` | `CHECK (currency = 'THB')` — the column exists so a later scope can widen it |
+| `provider_symbol` | what the adapter asks for: `PTT` (Yahoo adds `.BK`), the SEC `proj_id` and class, or the gold code |
+| `unit` | `share` · `unit` · `baht_weight` |
+
+`transactions.shares` keeps its name and meaning, "quantity received", at 4 dp — enough for fund
+units and for 0.0001 baht-weight of gold. The calculation engine is unchanged by asset class:
+quantity × price is the same sum for all three.
+
+### 16.2 Prices
+
+`market_prices` gains `price_date` (the business day the price describes) and `currency`, with
+`UNIQUE (stock_id, price_date, provider)` (Phase 19). A second sync on the same day **updates**
+that day's row instead of adding one, and a failed sync **adds nothing** — the previous row is
+already there and is judged stale by its date. The view picks the latest `price_date`, then the
+latest `captured_at`.
+
+Sanity checks before a row is written: positive, finite, THB, and within a per-class band of the
+previous price (a gold price that moves 50% overnight is a parse error, not a market).
+
+`price_sync_logs` records every run: provider, started/completed, status, total, succeeded,
+failed, error. Written by the Edge Function only; readable by the signed-in user.
+
+Manual price entry writes `provider = 'manual'` through the Edge Function, never directly, so the
+price table keeps a single writer.
+
+### 16.3 Adapters
+
+One Edge Function, one adapter per asset class, each returning `{ price, priceDate } | null`:
+
+| Class | Adapter | Value used |
+| --- | --- | --- |
+| `thai_stock` | Yahoo chart endpoint | `regularMarketPrice`, dated by `regularMarketTime` |
+| `mutual_fund` | SEC `GET /v2/fund/daily-info/nav` | `last_val` (NAV per unit) for `nav_date` |
+| `gold` | Hua Seng Heng `GetPriceSeacon` | `BidAssociation`, dated by `LastUpdateAssociation` |
+
+### 16.4 Staleness
+
+A price is current when its date is no more than N business days (Mon–Fri) behind today in
+Bangkok; otherwise it is stale. N is per class: stock 1, gold 1, fund 2 (NAV is published the
+following business day). Public holidays are not known to the rule, so a long holiday may show
+a stale badge — that errs toward caution, never toward vouching for an old price.
+
+### 16.5 Dividends
+
+A separate table and a separate menu (Phase 21): pay date, asset, net amount received, optional
+note. Owner-only RLS on all four commands, exactly like `transactions`. Dividends never change
+quantity or cost; they add to income, and
+
+```
+Total return   = Unrealised P/L + Dividend income
+Return %       = Total return / Total invested × 100
+```
+
+### 16.6 Portfolio over time
+
+Not stored. The value on any past day is the quantity held on that day × the latest price dated
+on or before it, computed from `transactions` and `market_prices`. History therefore begins on the
+first synced day for each asset; earlier days can be filled by manual price entry. A stored
+snapshot would go wrong the moment a past transaction is edited.
+
