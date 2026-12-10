@@ -33,6 +33,22 @@ export type Transaction = {
 /** A transaction with its stock resolved, as the UI and exports need it. */
 export type TransactionWithStock = Transaction & { stock: Stock };
 
+/** Income only: a dividend never changes the quantity or the cost of a holding. */
+export type Dividend = {
+  id: string;
+  userId: string;
+  stockId: string;
+  /** ISO calendar date, `YYYY-MM-DD`. */
+  payDate: string;
+  /** Decimal string, THB, net of withholding tax. */
+  amount: string;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type DividendWithStock = Dividend & { stock: Stock };
+
 /**
  * How much a displayed price can be trusted.
  * - `fresh`   captured recently by the configured provider

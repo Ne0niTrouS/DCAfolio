@@ -1,14 +1,7 @@
 import type { AssetClass, AssetUnit, PriceStatus } from '@dcafolio/shared';
 
 import { dcaPerMonth } from './dca';
-import {
-  add,
-  parseDecimal,
-  roundMoney,
-  roundShares,
-  type Decimal,
-  type NumericInput,
-} from './decimal';
+import { add, parseDecimal, roundMoney, roundShares } from './decimal';
 import {
   allocationPercent,
   averageCost,
@@ -16,6 +9,7 @@ import {
   netAmounts,
   profitLoss,
   returnPercent,
+  sumMoney,
 } from './primitives';
 
 export type PurchaseInput = {
@@ -112,15 +106,6 @@ export type Portfolio = {
    */
   hasIncompletePricing: boolean;
 };
-
-function sumMoney(amounts: readonly NumericInput[], field: string): string {
-  return roundMoney(
-    amounts.reduce<Decimal>(
-      (sum, amount) => add(sum, parseDecimal(amount, field)),
-      parseDecimal('0'),
-    ),
-  );
-}
 
 /** `profit + dividends`, or null when there is no profit figure to add to. */
 function withDividends(profit: string | null, dividends: string): string | null {

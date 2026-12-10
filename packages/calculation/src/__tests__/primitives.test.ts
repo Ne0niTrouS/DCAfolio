@@ -9,6 +9,7 @@ import {
   pricePerShare,
   profitLoss,
   returnPercent,
+  sumMoney,
 } from '../primitives';
 
 describe('pricePerShare', () => {
@@ -122,5 +123,20 @@ describe('netAmounts', () => {
 
   it('returns zeroed totals for an empty set', () => {
     expect(netAmounts([])).toEqual({ totalInvested: '0.00', totalShares: '0' });
+  });
+});
+
+describe('sumMoney', () => {
+  it('adds amounts without floating-point drift', () => {
+    expect(sumMoney(['0.10', '0.20'])).toBe('0.30');
+    expect(sumMoney(['660.50', '540.00'])).toBe('1200.50');
+  });
+
+  it('is zero for nothing', () => {
+    expect(sumMoney([])).toBe('0.00');
+  });
+
+  it('names the field when an amount is invalid', () => {
+    expect(() => sumMoney(['1', 'abc'], 'dividend')).toThrow(/dividend/);
   });
 });

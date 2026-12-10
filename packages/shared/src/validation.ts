@@ -136,3 +136,52 @@ export function validateManualPriceDraft(
 
   return errors;
 }
+
+export type DividendDraft = {
+  payDate: string;
+  stockId: string;
+  /** Net cash received, THB. */
+  amount: string;
+  note: string;
+};
+
+export type DividendCode =
+  | 'dividend.payDateRequired'
+  | 'dividend.payDateFuture'
+  | 'validation.selectStock'
+  | 'dividend.amountRequired'
+  | 'dividend.amountPositive'
+  | 'validation.moneyDecimals'
+  | 'dividend.noteTooLong';
+
+export type DividendFieldErrors = Partial<Record<keyof DividendDraft, DividendCode>>;
+
+/** Matches the `dividends_note_length` constraint. */
+export const DIVIDEND_NOTE_MAX = 200;
+
+/** The database enforces the same rules; this turns them into sentences first. */
+export function validateDividend(draft: DividendDraft, today: string): DividendFieldErrors {
+  const errors: DividendFieldErrors = {};
+
+  const date = draft.payDate.trim();
+  if (!ISO_DATE.test(date)) {
+    errors.payDate = 'dividend.payDateRequired';
+  } else if (date > today) {
+    errors.payDate = 'dividend.payDateFuture';
+  }
+
+  if (!draft.stockId.trim()) errors.stockId = 'validation.selectStock';
+
+  const amount = draft.amount.trim();
+  if (!amount) {
+    errors.amount = 'dividend.amountRequired';
+  } else if (!isPositiveDecimal(amount)) {
+    errors.amount = 'dividend.amountPositive';
+  } else if (decimalPlaces(amount) > MONEY_DECIMALS) {
+    errors.amount = 'validation.moneyDecimals';
+  }
+
+  if (draft.note.length > DIVIDEND_NOTE_MAX) errors.note = 'dividend.noteTooLong';
+
+  return errors;
+}
