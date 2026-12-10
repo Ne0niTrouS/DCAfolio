@@ -36,6 +36,7 @@ import {
   daysBefore,
   describeFailures,
   maxChangeFor,
+  priceInRange,
   priceIsPlausible,
   syncStatus,
   type PriceFailure,
@@ -480,6 +481,12 @@ async function handle(request: Request): Promise<Response> {
     // off as today's.
     if (!quote) {
       failures.push({ symbol, reason: notConfigured.has(symbol) ? 'not-configured' : 'no-quote' });
+      continue;
+    }
+
+    if (!priceInRange(quote.price, asset.assetClass)) {
+      console.warn(`Rejected ${symbol} at ${quote.price}: outside the range for its class`);
+      failures.push({ symbol, reason: 'out-of-range', price: quote.price });
       continue;
     }
 

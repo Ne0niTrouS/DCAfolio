@@ -13,7 +13,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 import { bearerToken } from '../_shared/http.ts';
 import { MANUAL_PROVIDER_ID, validateManualPrice } from '../_shared/manual-price.ts';
-import { bangkokDate } from '../_shared/prices.ts';
+import { bangkokDate, priceInRange } from '../_shared/prices.ts';
 import { resolveServiceKey } from '../_shared/service-key.ts';
 
 const CORS_HEADERS = {
@@ -61,6 +61,18 @@ async function handle(request: Request): Promise<Response> {
     return json({ error: 'error.databaseUnavailable' }, 500);
   }
   if (!holding) return json({ error: 'manualPrice.notHeld' }, 403);
+
+  // The same unit check the sync applies. A typed price skips the change band
+  // on purpose — it is how a refused but genuine price gets in — but a gold
+  // price per gram is wrong whoever enters it.
+  const { data: asset } = await supabase
+    .from('stocks')
+    .select('asset_class')
+    .eq('id', stockId)
+    .maybeSingle();
+  if (!asset || !priceInRange(price, String(asset.asset_class))) {
+    return json({ error: 'manualPrice.outOfRange' }, 400);
+  }
 
   const { error: writeError } = await supabase.from('market_prices').upsert(
     {

@@ -100,6 +100,8 @@ export const en = {
   'manualPrice.dateRequired': 'Choose the date the price is for.',
   'manualPrice.dateFuture': 'The date cannot be in the future.',
   'manualPrice.notHeld': 'You can only set a price for something you hold.',
+  'manualPrice.outOfRange':
+    'That price is outside the range for this kind of asset. Check the unit: gold is per baht-weight.',
 
   // --- asset classes and units ----------------------------------------
   'assetClass.thai_stock': 'Thai stock',

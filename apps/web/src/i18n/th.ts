@@ -95,6 +95,8 @@ export const th: Dictionary = {
   'manualPrice.dateRequired': 'กรุณาเลือกวันที่ของราคา',
   'manualPrice.dateFuture': 'วันที่ต้องไม่เป็นวันในอนาคต',
   'manualPrice.notHeld': 'กรอกราคาได้เฉพาะสินทรัพย์ที่คุณถืออยู่',
+  'manualPrice.outOfRange':
+    'ราคานี้อยู่นอกช่วงของสินทรัพย์ประเภทนี้ กรุณาตรวจหน่วย ทองคำคิดต่อบาททองคำ',
 
   'assetClass.thai_stock': 'หุ้นไทย',
   'assetClass.mutual_fund': 'กองทุนรวม',

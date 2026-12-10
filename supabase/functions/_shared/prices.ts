@@ -32,6 +32,31 @@ const MAX_CHANGE_BY_CLASS: Record<string, number> = {
   gold: 0.2,
 };
 
+/**
+ * The range a price can sit in and still be in the right unit, per class.
+ *
+ * The change band above compares with the previous price, so the first price
+ * of an asset passes unchecked — and if that one is wrong, every right price
+ * after it differs too much and is refused. These bounds catch the first one
+ * too. They are deliberately wide: they exist to catch a wrong unit (gold per
+ * gram, a dropped thousands digit), not to judge the market.
+ */
+const PRICE_RANGE_BY_CLASS: Record<string, { min: number; max: number }> = {
+  // SET prices run from satang to a few thousand baht a share.
+  thai_stock: { min: 0.01, max: 50_000 },
+  // Thai fund NAVs sit around 5–100 baht a unit.
+  mutual_fund: { min: 0.1, max: 10_000 },
+  // Baht per baht-weight of 96.5% gold: around 60,000 at the end of 2026.
+  gold: { min: 10_000, max: 1_000_000 },
+};
+
+export function priceInRange(price: string, assetClass: string): boolean {
+  const value = Number(price);
+  if (!Number.isFinite(value) || value <= 0) return false;
+  const range = PRICE_RANGE_BY_CLASS[assetClass];
+  return range === undefined || (value >= range.min && value <= range.max);
+}
+
 export function maxChangeFor(assetClass: string): number {
   return MAX_CHANGE_BY_CLASS[assetClass] ?? MAX_PRICE_CHANGE_RATIO;
 }
@@ -73,6 +98,7 @@ export function syncStatus(total: number, succeeded: number): SyncStatus {
 export type PriceFailure =
   | { symbol: string; reason: 'no-quote' }
   | { symbol: string; reason: 'not-configured' }
+  | { symbol: string; reason: 'out-of-range'; price: string }
   | { symbol: string; reason: 'implausible'; price: string; previous: string };
 
 /** One line for the sync log, naming each asset that was not priced and why. */
@@ -85,6 +111,8 @@ export function describeFailures(failures: readonly PriceFailure[]): string | nu
           return `${failure.symbol}: no quote`;
         case 'not-configured':
           return `${failure.symbol}: source not configured`;
+        case 'out-of-range':
+          return `${failure.symbol}: rejected ${failure.price} (outside the range for its class)`;
         case 'implausible':
           return `${failure.symbol}: rejected ${failure.price} (previous ${failure.previous})`;
       }

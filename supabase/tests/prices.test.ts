@@ -5,6 +5,7 @@ import {
   daysBefore,
   describeFailures,
   maxChangeFor,
+  priceInRange,
   priceIsPlausible,
   syncStatus,
 } from '../functions/_shared/prices.ts';
@@ -58,6 +59,39 @@ describe('priceIsPlausible', () => {
   });
 });
 
+describe('priceInRange', () => {
+  it.each([
+    ['thai_stock', '35.25'],
+    ['thai_stock', '0.01'],
+    ['mutual_fund', '12.3456'],
+    ['gold', '60450.00'],
+  ])('accepts a believable %s price of %s', (assetClass, price) => {
+    expect(priceInRange(price, assetClass)).toBe(true);
+  });
+
+  it.each([
+    // Gold per gram, or a missing thousands digit, instead of per baht-weight.
+    ['gold', '3911.00'],
+    ['gold', '6045.00'],
+    ['gold', '6045000.00'],
+    ['thai_stock', '0.001'],
+    ['thai_stock', '125000'],
+    ['mutual_fund', '0.01'],
+    ['mutual_fund', '50000'],
+  ])('rejects a %s price of %s that cannot be in the right unit', (assetClass, price) => {
+    expect(priceInRange(price, assetClass)).toBe(false);
+  });
+
+  it('rejects what is not a positive number', () => {
+    expect(priceInRange('abc', 'gold')).toBe(false);
+    expect(priceInRange('-1', 'thai_stock')).toBe(false);
+  });
+
+  it('applies no range to a class it does not know, beyond being positive', () => {
+    expect(priceInRange('1', 'something')).toBe(true);
+  });
+});
+
 describe('maxChangeFor', () => {
   it('allows a stock the widest move, since the SET can move 30% in a day', () => {
     expect(maxChangeFor('thai_stock')).toBe(0.5);
@@ -105,9 +139,10 @@ describe('describeFailures', () => {
         { symbol: 'PTT', reason: 'no-quote' },
         { symbol: 'AOT', reason: 'implausible', price: '402.50', previous: '40.25' },
         { symbol: 'SCBS&P500A', reason: 'not-configured' },
+        { symbol: 'GOLD965', reason: 'out-of-range', price: '3911.00' },
       ]),
     ).toBe(
-      'PTT: no quote; AOT: rejected 402.50 (previous 40.25); SCBS&P500A: source not configured',
+      'PTT: no quote; AOT: rejected 402.50 (previous 40.25); SCBS&P500A: source not configured; GOLD965: rejected 3911.00 (outside the range for its class)',
     );
   });
 
