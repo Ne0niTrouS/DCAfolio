@@ -229,9 +229,10 @@ captured. A closing price is the right answer all evening; it becomes stale only
 business day's price should exist and does not. Each asset class has its own allowed lag
 (a fund NAV arrives a day later than a stock close).
 
-- Failure path: provider fails -> use the latest cached successful price -> mark it stale ->
-  show last-updated time -> keep the dashboard functional. **Cached data is never presented as
-  real-time.**
+- Failure path: provider fails -> write nothing and log it -> the previous price stays ->
+  it is judged stale by its own date -> show its date and last-updated time -> keep the
+  dashboard functional. **An old price is never presented as a current one**, and never copied
+  forward under a newer date.
 - Market data must never block the rest of the project.
 
 ## 9. Security Principle

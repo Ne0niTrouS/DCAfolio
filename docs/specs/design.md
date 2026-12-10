@@ -241,17 +241,25 @@ it is always derived, so it can never disagree with the amount and share count.
 | `stock_id` | `uuid` NOT NULL | FK → `stocks(id)` ON DELETE CASCADE |
 | `price` | `numeric(18,4)` NOT NULL | `CHECK (price > 0)` |
 | `provider` | `text` NOT NULL | e.g. `mock`, or a verified free provider id |
-| `captured_at` | `timestamptz` NOT NULL | `default now()` |
-| `is_stale` | `boolean` NOT NULL | `default false` |
+| `captured_at` | `timestamptz` NOT NULL | `default now()` — when DCAfolio fetched it |
+| `price_date` | `date` NOT NULL | business day the price describes (Bangkok); default today in Bangkok |
+| `currency` | `text` NOT NULL | `default 'THB'`, `CHECK (currency = 'THB')` |
+| `is_stale` | `boolean` NOT NULL | `default false`; nothing writes `true` since migration 0008 |
 
-One row per successful capture (append-only history). The current price of a stock is the row
-with the greatest `captured_at`, exposed through the view `latest_market_prices`.
+`UNIQUE (stock_id, price_date, provider)`: one price per stock, day and source. A second sync
+on the same day updates that day's row. The current price of a stock is the row with the latest
+`price_date`, then the latest `captured_at`, exposed through the view `latest_market_prices`, so
+a backfilled older day never displaces a newer one.
 
-`is_stale` is written `true` only when a capture is a re-publication of an older value. The UI
-additionally decides staleness at read time **by the date the price belongs to** (§16.4): a price
-is current when that date is no more than `PRICE_MAX_LAG_BUSINESS_DAYS` business days behind
-today in Bangkok. Until `price_date` exists (Phase 19) the date of `captured_at` in Bangkok
-stands in for it.
+Staleness is decided at read time **by `price_date`** (§16.4): a price is current when that date
+is no more than `PRICE_MAX_LAG_BUSINESS_DAYS` business days behind today in Bangkok.
+
+### 3.4.1 `price_sync_logs`
+
+One row per run of the `market-data` function: `provider`, `started_at`, `completed_at`,
+`status` (`running` · `success` · `partial` · `failed`), `total_assets`, `success_count`,
+`failed_count`, `error_message` naming each asset that failed and why. Written only by the
+function (`service_role`); selectable by any signed-in user, since it holds no user data.
 
 ### 3.5 Indexes
 
@@ -589,12 +597,15 @@ function issues one request per held symbol at a concurrency of 4, and requires 
 Edge Function `market-data` (invoked by the Sync button on the dashboard)
    → symbols actually held (read from `transactions`) — an unheld stock costs a
      request and produces a price nothing reads
-   → cooldown: newest cached `captured_at` younger than SYNC_COOLDOWN_MINUTES (15)?
+   → cooldown: last price_sync_logs run started less than SYNC_COOLDOWN_MINUTES (15) ago?
         yes → return { skipped: true, retryInMinutes } and do NOT call the provider
-   → provider.getQuotes(held symbols)
-   → success: insert into market_prices with is_stale = false — a closing price
-              fetched after the close is the right price, not an old one
-   → failure: re-publish the last successful row with is_stale = true
+   → open a price_sync_logs row (status running)
+   → provider.getQuotes(held symbols) — each quote dated by the day it last traded
+   → per held stock:
+        no quote                         → write nothing; record "no quote"
+        > 50% away from the last price   → write nothing; record "rejected"
+        otherwise                        → upsert on (stock_id, price_date, provider)
+   → close the log row: success / partial / failed, counts, failures
 ```
 
 The browser reads prices from `latest_market_prices`, never by calling the external provider
@@ -607,7 +618,7 @@ nothing and would otherwise reach the provider on every page load.
 `captured_at` means *when DCAfolio captured it*, not when the exchange traded it.
 `latest_market_prices` picks the newest row by that column, so writing the exchange's own trade
 time would sort a freshly fetched closing price behind an older row and hand the dashboard the
-wrong number. How current the price itself is judged at read time, by date (§3.4).
+wrong number. Which day the price describes is `price_date`, and staleness is judged from it.
 
 ### 9.3.1 Sync button
 
@@ -631,13 +642,13 @@ browser has no other way to know.
 ### 9.4 Failure behaviour
 
 ```
-Provider fails
+Provider fails (or returns an implausible price)
    ↓
-Use latest cached successful price
+Write nothing for that asset; record it in price_sync_logs
    ↓
-Mark price as stale
+The previous price stays the latest one
    ↓
-Show last updated time
+Judged stale by its own price_date; its date and fetch time are shown
    ↓
 Dashboard stays functional
 ```

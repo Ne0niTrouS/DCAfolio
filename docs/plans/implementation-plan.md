@@ -39,7 +39,7 @@ npm run build     # when the phase touched apps/web
 | 16 | Real Prices & Sync | ✅ Complete (verified against the live project) |
 | 17 | Dashboard Clarity, Skeletons & Read-Only Register | ✅ Complete |
 | 18 | V2 — Scope Documents & Correctness Fixes | ✅ Complete (Edge Function change not yet redeployed) |
-| 19 | V2 — Price Foundation (price date, no duplicates, sync log) | ⏳ Planned |
+| 19 | V2 — Price Foundation (price date, no duplicates, sync log) | ✅ Complete (migration and function not yet deployed) |
 | 20 | V2 — Assets & Adapters (funds via SEC, gold via HSH, manual price) | ⏳ Planned |
 | 21 | V2 — Dividends Menu | ⏳ Planned |
 | 22 | V2 — Dashboard (allocation by class, value over time, sync log) | ⏳ Planned |
@@ -999,9 +999,40 @@ after-hours quotes as stale, and the app shows them as stale accordingly.
 
 ## PHASE 19 — Price Foundation
 
-`price_date` and `currency` on `market_prices`, `UNIQUE (stock_id, price_date, provider)`,
-same-day upsert, failure writes nothing, sanity band per class, `price_sync_logs`, view ordered
-by price date. Yahoo dates its price from `regularMarketTime`. Staleness reads `price_date`.
+### Task 19.1 — Migration `0008_price_history.sql`
+- `price_date` and `currency` (THB only) on `market_prices`; `UNIQUE (stock_id, price_date,
+  provider)`; view ordered by `price_date` then `captured_at`, exposing both new columns;
+  `UPDATE` granted to `service_role` for the same-day upsert; `price_sync_logs` with RLS
+  (select for `authenticated`, write for `service_role` only).
+- **Carrying existing rows forward**: dated by their Bangkok capture date. Rows a failed sync
+  had re-published (stale, same price as the row before) are deleted, because dated by when
+  they were copied they would claim a later day's price. Then the last capture per day is
+  kept. Remaining rows get `is_stale = false`.
+- **Tests**: `supabase/tests/price-history.test.ts` — the carry-forward against seeded rows
+  (applied to a database stopped just before `0008`), uniqueness, same-day upsert, another
+  source on the same day, THB only, default date, view ordering, sync-log read/write rights and
+  constraints. `schema.test.ts` updated for the new table and indexes.
+
+### Task 19.2 — The `market-data` function
+- Yahoo quotes carry `priceDate` from `regularMarketTime` in Bangkok; a quote without a trade
+  time is refused. Pure rules in `_shared/prices.ts`: `bangkokDate`, `priceIsPlausible`
+  (rejects a move over 50% against the previous price), `syncStatus`, `describeFailures`.
+- No quote, or an implausible one, writes nothing; every run is logged; the cooldown counts
+  from the last logged run, since a failed run no longer leaves a price row to count from.
+- **Tests**: `supabase/tests/prices.test.ts`, `yahoo.test.ts` (dating, undated refusal).
+
+### Task 19.3 — The web app
+- `MarketPrice.priceDate`, `PriceInput.priceDate`, `Position.priceDate`; staleness from
+  `price_date`; the stock page states the day a price describes.
+- **Tests**: `use-latest-prices.test.ts` (judged by price date, not fetch time),
+  `StockDetailPage.test.tsx` (date shown).
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 506 tests across 51 files ✅ ·
+build ✅.
+**Not verified, and order matters**: apply `0008` and redeploy `market-data` **together**
+(`supabase db push`, then `supabase functions deploy market-data`). The app selects
+`price_date`, so it needs the migration; the old function inserts without an upsert, so a second
+sync on the same day would fail against the new unique key until the function is redeployed.
 
 ## PHASE 20 — Assets & Adapters
 
