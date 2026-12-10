@@ -15,7 +15,7 @@
 // prices, `mock` for obviously synthetic ones. See
 // docs/specs/market-data-providers.md for what accepting `yahoo` costs.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 
 import {
   cooldownRemainingMinutes,

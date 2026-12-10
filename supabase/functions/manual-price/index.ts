@@ -9,7 +9,7 @@
 // shared data. The caller must be signed in and must hold the asset: nobody
 // sets a price for something they do not own.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 
 import { bearerToken } from '../_shared/http.ts';
 import { ownerCheck } from '../_shared/owner.ts';
