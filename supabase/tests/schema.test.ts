@@ -34,6 +34,7 @@ describe('migrations', () => {
     );
 
     expect(result.rows.map((r) => r.table_name)).toEqual([
+      'dividends',
       'market_prices',
       'price_sync_logs',
       'profiles',
@@ -84,6 +85,7 @@ describe('migrations', () => {
     );
 
     expect(result.rows.map((r) => r.indexname)).toEqual([
+      'dividends_user_date_idx',
       'market_prices_stock_date_idx',
       'market_prices_stock_time_idx',
       'price_sync_logs_started_idx',
