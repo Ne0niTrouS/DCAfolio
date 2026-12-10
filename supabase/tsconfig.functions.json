@@ -1,0 +1,19 @@
+{
+  // Type-checks the Edge Function entry points, which run on Deno and are
+  // excluded from tsconfig.json. `jsr:` imports are resolved to the npm copy of
+  // the same library the web app installs.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "baseUrl": "..",
+    "paths": { "jsr:@supabase/supabase-js@2": ["node_modules/@supabase/supabase-js"] }
+  },
+  "files": [
+    "types/deno-shim.d.ts",
+    "functions/market-data/index.ts",
+    "functions/manual-price/index.ts"
+  ]
+}

@@ -17,7 +17,7 @@
     "dev": "npm run dev --workspace @dcafolio/web",
     "build": "npm run build --workspace @dcafolio/web",
     "preview": "npm run preview --workspace @dcafolio/web",
-    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p supabase/tsconfig.json",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p supabase/tsconfig.json && tsc -p supabase/tsconfig.functions.json",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
