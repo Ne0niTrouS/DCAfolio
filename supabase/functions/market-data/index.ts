@@ -30,11 +30,22 @@ import {
 } from '../_shared/yahoo.ts';
 import {
   bangkokDate,
+  daysBefore,
   describeFailures,
+  maxChangeFor,
   priceIsPlausible,
   syncStatus,
   type PriceFailure,
 } from '../_shared/prices.ts';
+import { GOLD_PRICE_URL, GOLD_PROVIDER_ID, parseGoldQuote } from '../_shared/gold.ts';
+import {
+  NAV_LOOKBACK_DAYS,
+  navUrl,
+  parseFundSymbol,
+  parseNavQuote,
+  SEC_KEY_HEADER,
+  SEC_PROVIDER_ID,
+} from '../_shared/sec.ts';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -222,6 +233,99 @@ function resolveServiceKey(): { key: string; source: string } | null {
   return null;
 }
 
+/** A held asset, as the register describes it. */
+type HeldAsset = {
+  id: string;
+  symbol: string;
+  assetClass: string;
+  providerSymbol: string | null;
+};
+
+type ClassResult = {
+  quotes: Record<string, Quote | null>;
+  /** Symbols whose source has no credentials configured. */
+  notConfigured: string[];
+  providers: string[];
+};
+
+/**
+ * Gold, from one request: every gold holding is valued from the same
+ * published prices. See context.md §8.2 for the risk this source carries.
+ */
+async function fetchGold(assets: HeldAsset[], now: Date): Promise<ClassResult> {
+  const quotes: Record<string, Quote | null> = {};
+  let payload: unknown = null;
+
+  try {
+    const response = await fetch(GOLD_PRICE_URL, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.ok) payload = await response.json();
+    else console.warn(`Gold price source returned ${response.status}`);
+  } catch (error) {
+    console.warn('Gold price request failed:', error);
+  }
+
+  for (const asset of assets) {
+    quotes[asset.symbol] =
+      payload === null ? null : parseGoldQuote(asset.symbol, asset.providerSymbol, payload, now);
+  }
+
+  return { quotes, notConfigured: [], providers: [GOLD_PROVIDER_ID] };
+}
+
+/**
+ * Mutual funds: NAV per unit from the SEC Open API, one request per fund over
+ * a short window of NAV dates, since NAV is published a business day late.
+ */
+async function fetchFunds(assets: HeldAsset[], now: Date): Promise<ClassResult> {
+  const quotes: Record<string, Quote | null> = {};
+  const key = Deno.env.get('SEC_API_KEY')?.trim();
+
+  // Without a key the SEC answers 401 to everything. Saying so names the fix;
+  // "no quote" would send the reader looking at the fund.
+  if (!key) {
+    for (const asset of assets) quotes[asset.symbol] = null;
+    return { quotes, notConfigured: assets.map((asset) => asset.symbol), providers: [] };
+  }
+
+  const today = bangkokDate(now) ?? now.toISOString().slice(0, 10);
+  const start = daysBefore(today, NAV_LOOKBACK_DAYS);
+
+  await mapWithLimit(assets, 2, async (asset) => {
+    const fund = parseFundSymbol(asset.providerSymbol);
+    if (!fund) {
+      console.warn(`${asset.symbol} has no usable SEC proj_id`);
+      quotes[asset.symbol] = null;
+      return;
+    }
+
+    try {
+      const response = await fetch(navUrl(fund.projId, start, today), {
+        headers: { [SEC_KEY_HEADER]: key, Accept: 'application/json' },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) {
+        console.warn(`SEC returned ${response.status} for ${asset.symbol}`);
+        quotes[asset.symbol] = null;
+        return;
+      }
+      quotes[asset.symbol] = parseNavQuote(
+        asset.symbol,
+        fund.fundClass,
+        await response.json(),
+        now,
+      );
+    } catch (error) {
+      console.warn(`SEC request failed for ${asset.symbol}:`, error);
+      quotes[asset.symbol] = null;
+    }
+  });
+
+  return { quotes, notConfigured: [], providers: [SEC_PROVIDER_ID] };
+}
+
 function resolveProvider(id: string): MarketDataProvider {
   if (id === YAHOO_PROVIDER_ID) return yahooProvider;
   if (id !== 'mock') {
@@ -251,7 +355,7 @@ async function handle(request: Request): Promise<Response> {
   // request and produces a price nothing on the dashboard reads.
   const { data: held, error: heldError } = await supabase
     .from('transactions')
-    .select('stock_id, stocks ( id, symbol )');
+    .select('stock_id, stocks ( id, symbol, asset_class, provider_symbol )');
 
   if (heldError) {
     // The raw Postgres message goes to the function log, not to the browser: it
@@ -275,11 +379,23 @@ async function handle(request: Request): Promise<Response> {
     );
   }
 
-  const stocks = new Map<string, string>();
-  for (const row of held ?? []) {
-    const stock = (row as { stocks: { id: string; symbol: string } | null }).stocks;
-    if (stock) stocks.set(stock.symbol, stock.id);
+  type HeldRow = {
+    stocks: { id: string; symbol: string; asset_class: string; provider_symbol: string | null } | null;
+  };
+
+  const assets = new Map<string, HeldAsset>();
+  for (const row of (held ?? []) as HeldRow[]) {
+    const stock = row.stocks;
+    if (stock && !assets.has(stock.symbol)) {
+      assets.set(stock.symbol, {
+        id: stock.id,
+        symbol: stock.symbol,
+        assetClass: stock.asset_class,
+        providerSymbol: stock.provider_symbol,
+      });
+    }
   }
+  const stocks = new Map([...assets.values()].map((asset) => [asset.symbol, asset.id]));
 
   if (stocks.size === 0) {
     return json({ provider: providerId, captured: 0, stale: 0, marketState: 'unknown' }, 200);
@@ -335,20 +451,48 @@ async function handle(request: Request): Promise<Response> {
     if (error) console.error('Closing the sync log failed:', error);
   };
 
-  const provider = resolveProvider(providerId);
+  const now = new Date();
+  const ofClass = (assetClass: string) =>
+    [...assets.values()].filter((asset) => asset.assetClass === assetClass);
 
-  let batch: Batch = { quotes: {}, marketState: 'unknown' };
-  let providerFailed = false;
-  try {
-    batch = await provider.getQuotes([...stocks.keys()]);
-  } catch (error) {
-    providerFailed = true;
-    console.error('Market data provider failed:', error);
+  const quotes: Record<string, Quote | null> = {};
+  const notConfigured = new Set<string>();
+  const providersUsed = new Set<string>();
+  let marketState: MarketState = 'unknown';
+
+  const collect = (result: ClassResult) => {
+    Object.assign(quotes, result.quotes);
+    result.notConfigured.forEach((symbol) => notConfigured.add(symbol));
+    result.providers.forEach((id) => providersUsed.add(id));
+  };
+
+  // `mock` stands in for every source, so a development project never reaches
+  // a real one. Otherwise each class goes to its own source, and one source
+  // failing leaves the others' prices intact.
+  const stockSymbols =
+    providerId === 'mock' ? [...assets.keys()] : ofClass('thai_stock').map((a) => a.symbol);
+
+  if (stockSymbols.length > 0) {
+    const provider = resolveProvider(providerId);
+    try {
+      const batch = await provider.getQuotes(stockSymbols);
+      Object.assign(quotes, batch.quotes);
+      marketState = batch.marketState;
+      providersUsed.add(provider.id);
+    } catch (error) {
+      console.error('Stock price provider failed:', error);
+    }
   }
 
-  if (!providerFailed && Object.values(batch.quotes).every((quote) => quote === null)) {
-    providerFailed = true;
+  if (providerId !== 'mock') {
+    const gold = ofClass('gold');
+    if (gold.length > 0) collect(await fetchGold(gold, now));
+
+    const funds = ofClass('mutual_fund');
+    if (funds.length > 0) collect(await fetchFunds(funds, now));
   }
+
+  const providerFailed = [...assets.keys()].every((symbol) => !quotes[symbol]);
 
   // The previous price of each held stock, to judge the new one against.
   const { data: previousRows } = await supabase
@@ -371,19 +515,20 @@ async function handle(request: Request): Promise<Response> {
   }[] = [];
   const failures: PriceFailure[] = [];
 
-  for (const [symbol, stockId] of stocks) {
-    const quote = providerFailed ? null : batch.quotes[symbol];
+  for (const asset of assets.values()) {
+    const { symbol, id: stockId } = asset;
+    const quote = quotes[symbol];
 
     // No quote, no row. The previous price stays where it is and is judged
     // stale by its own date; copying it forward would pass yesterday's price
     // off as today's.
     if (!quote) {
-      failures.push({ symbol, reason: 'no-quote' });
+      failures.push({ symbol, reason: notConfigured.has(symbol) ? 'not-configured' : 'no-quote' });
       continue;
     }
 
     const previous = previousPrice.get(stockId) ?? null;
-    if (!priceIsPlausible(quote.price, previous)) {
+    if (!priceIsPlausible(quote.price, previous, maxChangeFor(asset.assetClass))) {
       console.warn(`Rejected ${symbol} at ${quote.price} against ${previous}`);
       failures.push({ symbol, reason: 'implausible', price: quote.price, previous: previous ?? '' });
       continue;
@@ -418,6 +563,8 @@ async function handle(request: Request): Promise<Response> {
   }
 
   await finishLog({
+    // The sources actually asked, e.g. `yahoo+huasengheng`.
+    provider: [...providersUsed].join('+') || providerId,
     status: syncStatus(stocks.size, rows.length),
     success_count: rows.length,
     failed_count: failures.length,
@@ -430,7 +577,7 @@ async function handle(request: Request): Promise<Response> {
       captured: rows.length,
       // Held assets that were not updated; their previous price stays in place.
       stale: failures.length,
-      marketState: batch.marketState,
+      marketState,
       providerFailed,
       cooldownMinutes: SYNC_COOLDOWN_MINUTES,
     },

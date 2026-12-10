@@ -17,7 +17,9 @@ describe('asset classes', () => {
     const result = await db.query<{ asset_class: string; unit: string; currency: string }>(
       `select distinct asset_class, unit, currency from public.stocks where market = 'SET'`,
     );
-    expect(result.rows).toEqual([{ asset_class: 'thai_stock', unit: 'share', currency: 'THB' }]);
+    expect(result.rows).toEqual([
+      { asset_class: 'thai_stock', unit: 'share', currency: 'THB' },
+    ]);
   });
 
   it('defaults a new symbol to a Thai stock', async () => {

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   bangkokDate,
+  daysBefore,
   describeFailures,
+  maxChangeFor,
   priceIsPlausible,
   syncStatus,
 } from '../functions/_shared/prices.ts';
@@ -56,6 +58,28 @@ describe('priceIsPlausible', () => {
   });
 });
 
+describe('maxChangeFor', () => {
+  it('allows a stock the widest move, since the SET can move 30% in a day', () => {
+    expect(maxChangeFor('thai_stock')).toBe(0.5);
+  });
+
+  it('holds gold and fund NAVs to a narrower band', () => {
+    expect(maxChangeFor('gold')).toBe(0.2);
+    expect(maxChangeFor('mutual_fund')).toBe(0.2);
+  });
+
+  it('falls back to the widest band for anything unknown', () => {
+    expect(maxChangeFor('something')).toBe(0.5);
+  });
+});
+
+describe('daysBefore', () => {
+  it('counts calendar days back from a date', () => {
+    expect(daysBefore('2026-12-10', 10)).toBe('2026-11-30');
+    expect(daysBefore('2026-03-01', 1)).toBe('2026-02-28');
+  });
+});
+
 describe('syncStatus', () => {
   it('reports success when every held asset was priced', () => {
     expect(syncStatus(3, 3)).toBe('success');
@@ -80,8 +104,11 @@ describe('describeFailures', () => {
       describeFailures([
         { symbol: 'PTT', reason: 'no-quote' },
         { symbol: 'AOT', reason: 'implausible', price: '402.50', previous: '40.25' },
+        { symbol: 'SCBS&P500A', reason: 'not-configured' },
       ]),
-    ).toBe('PTT: no quote; AOT: rejected 402.50 (previous 40.25)');
+    ).toBe(
+      'PTT: no quote; AOT: rejected 402.50 (previous 40.25); SCBS&P500A: source not configured',
+    );
   });
 
   it('is null when nothing failed', () => {

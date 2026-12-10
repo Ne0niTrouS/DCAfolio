@@ -23,6 +23,27 @@ export function bangkokDate(instant: Date): string | null {
 export const MAX_PRICE_CHANGE_RATIO = 0.5;
 
 /**
+ * The band per asset class. Gold and a fund's NAV rarely move more than a few
+ * percent between syncs; 20% still leaves room for a long gap between them.
+ */
+const MAX_CHANGE_BY_CLASS: Record<string, number> = {
+  thai_stock: MAX_PRICE_CHANGE_RATIO,
+  mutual_fund: 0.2,
+  gold: 0.2,
+};
+
+export function maxChangeFor(assetClass: string): number {
+  return MAX_CHANGE_BY_CLASS[assetClass] ?? MAX_PRICE_CHANGE_RATIO;
+}
+
+/** The calendar date `days` before `isoDate`, both `YYYY-MM-DD`. */
+export function daysBefore(isoDate: string, days: number): string {
+  const date = new Date(`${isoDate}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+
+/**
  * Whether `price` may be stored, given the previous stored price.
  *
  * A ratio check, not money arithmetic, so plain numbers are fine here.
@@ -51,16 +72,22 @@ export function syncStatus(total: number, succeeded: number): SyncStatus {
 
 export type PriceFailure =
   | { symbol: string; reason: 'no-quote' }
+  | { symbol: string; reason: 'not-configured' }
   | { symbol: string; reason: 'implausible'; price: string; previous: string };
 
 /** One line for the sync log, naming each asset that was not priced and why. */
 export function describeFailures(failures: readonly PriceFailure[]): string | null {
   if (failures.length === 0) return null;
   return failures
-    .map((failure) =>
-      failure.reason === 'no-quote'
-        ? `${failure.symbol}: no quote`
-        : `${failure.symbol}: rejected ${failure.price} (previous ${failure.previous})`,
-    )
+    .map((failure) => {
+      switch (failure.reason) {
+        case 'no-quote':
+          return `${failure.symbol}: no quote`;
+        case 'not-configured':
+          return `${failure.symbol}: source not configured`;
+        case 'implausible':
+          return `${failure.symbol}: rejected ${failure.price} (previous ${failure.previous})`;
+      }
+    })
     .join('; ');
 }

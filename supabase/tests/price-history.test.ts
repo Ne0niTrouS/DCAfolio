@@ -9,9 +9,10 @@ import {
 } from './helpers/test-db';
 
 async function stockId(db: TestDb, symbol: string): Promise<string> {
-  const result = await db.query<{ id: string }>('select id from public.stocks where symbol = $1', [
-    symbol,
-  ]);
+  const result = await db.query<{ id: string }>(
+    'select id from public.stocks where symbol = $1',
+    [symbol],
+  );
   return result.rows[0]!.id;
 }
 
@@ -234,7 +235,9 @@ describe('price sync log', () => {
   it('cannot be written from the browser', async () => {
     await asUser(db, userId, async () => {
       await expect(
-        db.query(`insert into public.price_sync_logs (provider, status) values ('x', 'success')`),
+        db.query(
+          `insert into public.price_sync_logs (provider, status) values ('x', 'success')`,
+        ),
       ).rejects.toThrow(/permission denied/);
       await expect(db.query('delete from public.price_sync_logs')).rejects.toThrow(
         /permission denied/,
