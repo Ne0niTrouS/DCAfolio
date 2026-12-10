@@ -45,7 +45,7 @@ describe('dates that cannot be in the future', () => {
   it.each([
     ['transactions', 'transactions_purchase_date_not_future'],
     ['dividends', 'dividends_pay_date_not_future'],
-  ])('%s judge "today" in Bangkok, not in UTC', async (table, constraint) => {
+  ])('%s judge "today" in Bangkok, not in UTC', async (_table, constraint) => {
     const result = await db.query<{ definition: string }>(
       `select pg_get_constraintdef(oid) as definition from pg_constraint where conname = $1`,
       [constraint],
