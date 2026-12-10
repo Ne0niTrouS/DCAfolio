@@ -5,13 +5,17 @@ import { mapLatestPrice, resolvePriceStatus } from '../use-latest-prices';
 const NOW = new Date('2026-08-20T10:00:00.000Z');
 
 describe('resolvePriceStatus', () => {
-  it('treats a recent capture as fresh', () => {
-    expect(resolvePriceStatus('2026-08-20T09:45:00.000Z', false, NOW)).toBe('fresh');
+  it("treats today's price as fresh however many hours old it is", () => {
+    // Captured 09:00 Bangkok; read at 17:00 Bangkok on the same day.
+    expect(resolvePriceStatus('2026-08-20T02:00:00.000Z', false, NOW)).toBe('fresh');
   });
 
-  it('treats an old capture as stale even when nothing flagged it', () => {
-    expect(resolvePriceStatus('2026-08-20T09:00:00.000Z', false, NOW)).toBe('stale');
-    expect(resolvePriceStatus('2026-08-19T10:00:00.000Z', false, NOW)).toBe('stale');
+  it("treats the previous business day's close as fresh", () => {
+    expect(resolvePriceStatus('2026-08-19T10:00:00.000Z', false, NOW)).toBe('fresh');
+  });
+
+  it('treats a price two business days old as stale even when nothing flagged it', () => {
+    expect(resolvePriceStatus('2026-08-18T10:00:00.000Z', false, NOW)).toBe('stale');
   });
 
   it('never upgrades a flagged price back to fresh', () => {

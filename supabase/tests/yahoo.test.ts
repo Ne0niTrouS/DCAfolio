@@ -5,7 +5,6 @@ import {
   parseMarketState,
   parseQuote,
   quoteUrl,
-  staleFromMarketState,
   toPriceString,
   yahooSymbol,
 } from '../functions/_shared/yahoo.ts';
@@ -157,18 +156,6 @@ describe('parseMarketState', () => {
     ['the payload is unreadable', { nope: true }],
   ])('says unknown when %s rather than guessing', (_label, body) => {
     expect(parseMarketState(body, NOW)).toBe('unknown');
-  });
-});
-
-describe('staleFromMarketState', () => {
-  it('trusts a price fetched while the market is open', () => {
-    expect(staleFromMarketState('open')).toBe(false);
-  });
-
-  it('marks a price fetched outside trading hours as cached', () => {
-    // It is the previous close however fresh the request was.
-    expect(staleFromMarketState('closed')).toBe(true);
-    expect(staleFromMarketState('unknown')).toBe(true);
   });
 });
 

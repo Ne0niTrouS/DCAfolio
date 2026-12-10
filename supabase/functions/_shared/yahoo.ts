@@ -118,22 +118,10 @@ export function parseQuote(symbol: string, payload: unknown, now: Date): Quote |
     // here: `latest_market_prices` picks the newest row by this column and the
     // UI ages prices by it. Writing the exchange's own trade time instead would
     // sort a freshly fetched closing price behind an older row and hand the
-    // dashboard the wrong number. How current the price itself is travels on
-    // `is_stale` — see `staleFromMarketState`.
+    // dashboard the wrong number. How current the price itself is, the app
+    // judges by date when it reads the row.
     capturedAt: now.toISOString(),
   };
-}
-
-/**
- * Whether a price fetched right now should be recorded as stale.
- *
- * A quote pulled while the SET is shut is the previous close however fresh the
- * request was, so it is flagged and the UI says "cached". Tied to the trading
- * window Yahoo reports rather than to an age threshold, because no number of
- * minutes tells a quiet Tuesday apart from a public holiday.
- */
-export function staleFromMarketState(state: MarketState): boolean {
-  return state !== 'open';
 }
 
 /**

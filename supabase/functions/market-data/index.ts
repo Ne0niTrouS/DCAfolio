@@ -21,7 +21,6 @@ import {
   parseQuote,
   quoteUrl,
   REQUEST_USER_AGENT,
-  staleFromMarketState,
   SYNC_COOLDOWN_MINUTES,
   YAHOO_PROVIDER_ID,
   type MarketState,
@@ -327,15 +326,16 @@ async function handle(request: Request): Promise<Response> {
     const quote = providerFailed ? null : batch.quotes[symbol];
 
     if (quote) {
-      const isStale = staleFromMarketState(batch.marketState);
+      // Live from the provider, so not stale — including a close read after
+      // the market shut, which is the latest price there is. Whether it is
+      // still current later is judged by its date when the app reads it.
       rows.push({
         stock_id: stockId,
         price: quote.price,
         provider: quote.provider,
         captured_at: quote.capturedAt,
-        is_stale: isStale,
+        is_stale: false,
       });
-      if (isStale) stale.push(symbol);
       continue;
     }
 

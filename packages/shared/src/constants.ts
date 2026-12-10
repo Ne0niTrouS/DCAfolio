@@ -18,7 +18,8 @@ export const SHARE_DECIMALS = 4;
 export const PERCENT_DECIMALS = 2;
 
 /**
- * A cached market price older than this is treated as stale at read time, even
- * if nothing has flagged it. Keeps staleness honest when the refresh job stops.
+ * How many business days a price date may trail today (in Bangkok) and still be
+ * the latest price. One allows yesterday's close until today's exists. Judged
+ * at read time, so staleness stays honest when nothing is syncing.
  */
-export const MARKET_PRICE_STALE_AFTER_MINUTES = 30;
+export const PRICE_MAX_LAG_BUSINESS_DAYS = 1;

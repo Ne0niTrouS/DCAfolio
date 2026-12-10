@@ -1,4 +1,9 @@
-import { MARKET_PRICE_STALE_AFTER_MINUTES, type MarketPrice } from '@dcafolio/shared';
+import {
+  PRICE_MAX_LAG_BUSINESS_DAYS,
+  bangkokDate,
+  isPriceDateCurrent,
+  type MarketPrice,
+} from '@dcafolio/shared';
 import { useQuery } from '@tanstack/react-query';
 
 import { queryKeys } from '@/lib/query-client';
@@ -16,9 +21,13 @@ export type LatestPriceRow = {
 /**
  * Staleness is decided at read time, not only when the row was written.
  *
- * If the refresh job stops, a row flagged fresh yesterday is still yesterday's
- * price — so age is what the UI trusts, and `is_stale` can only make a price
- * more suspect, never less.
+ * By the date the price belongs to rather than its age in minutes: an evening
+ * reading of today's close is current, and yesterday's close stays current
+ * until today's should exist. If the refresh job stops, the date keeps moving
+ * and the price goes stale on its own — `is_stale` can only make a price more
+ * suspect, never less.
+ *
+ * Until prices carry their own date, the Bangkok date of the capture stands in.
  */
 export function resolvePriceStatus(
   capturedAt: string,
@@ -27,10 +36,11 @@ export function resolvePriceStatus(
 ): 'fresh' | 'stale' {
   if (isStale) return 'stale';
 
-  const ageMinutes = (now.getTime() - new Date(capturedAt).getTime()) / 60_000;
-  if (!Number.isFinite(ageMinutes)) return 'stale';
+  const priceDate = bangkokDate(capturedAt);
+  const today = bangkokDate(now);
+  if (priceDate === null || today === null) return 'stale';
 
-  return ageMinutes > MARKET_PRICE_STALE_AFTER_MINUTES ? 'stale' : 'fresh';
+  return isPriceDateCurrent(priceDate, today, PRICE_MAX_LAG_BUSINESS_DAYS) ? 'fresh' : 'stale';
 }
 
 export function mapLatestPrice(row: LatestPriceRow, now: Date = new Date()): MarketPrice {
