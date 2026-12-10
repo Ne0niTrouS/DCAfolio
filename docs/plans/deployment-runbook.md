@@ -113,8 +113,14 @@ Without that redirect URL the password-reset link will not return to the app.
 
 ```bash
 npx supabase functions deploy market-data --use-api
+npx supabase functions deploy manual-price --use-api
 npx supabase secrets set MARKET_DATA_PROVIDER=yahoo
+npx supabase secrets set SEC_API_KEY=<your SEC Open API subscription key>
 ```
+
+`manual-price` lets the owner type a price in from a stock page. `SEC_API_KEY` is needed only
+once a mutual fund is held; gold needs no key. Apply the migrations (`supabase db push`) before
+deploying the functions: both read columns that `0008` and `0009` add.
 
 `--use-api` builds the function on Supabase's side, so Docker is not needed locally.
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically; do not set them

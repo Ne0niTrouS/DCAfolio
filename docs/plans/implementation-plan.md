@@ -40,7 +40,7 @@ npm run build     # when the phase touched apps/web
 | 17 | Dashboard Clarity, Skeletons & Read-Only Register | ✅ Complete |
 | 18 | V2 — Scope Documents & Correctness Fixes | ✅ Complete (Edge Function change not yet redeployed) |
 | 19 | V2 — Price Foundation (price date, no duplicates, sync log) | ✅ Complete (migration and function not yet deployed) |
-| 20 | V2 — Assets & Adapters (funds via SEC, gold via HSH, manual price) | ⏳ Planned |
+| 20 | V2 — Assets & Adapters (funds via SEC, gold via HSH, manual price) | ✅ Complete (not deployed; SEC adapter unverified without a key) |
 | 21 | V2 — Dividends Menu | ⏳ Planned |
 | 22 | V2 — Dashboard (allocation by class, value over time, sync log) | ⏳ Planned |
 
@@ -1036,11 +1036,41 @@ sync on the same day would fail against the new unique key until the function is
 
 ## PHASE 20 — Assets & Adapters
 
-`asset_class`, `currency`, `provider_symbol`, `unit` on `stocks`; adapters for the SEC NAV
-endpoint (needs the owner's subscription key as an Edge Function secret) and the Hua Seng Heng
-gold endpoint; manual price entry through the Edge Function; register and forms show the unit
-per class (shares / units / baht-weight); seed `SCBS&P500A`, `SCB NQ` once their `proj_id`
-is confirmed with a live key, and gold 96.5%.
+### Task 20.1 — Asset register (`0009_asset_classes.sql`)
+- `asset_class`, `unit`, `currency` (THB), `provider_symbol` on `stocks`; `market` widened to
+  `SET` · `FUND` · `GOLD` with one market and one unit per class enforced; `GOLD965` seeded;
+  `latest_market_prices` carries `asset_class`. Funds deferred until their `proj_id` can be
+  confirmed with a live key. **Tests**: `asset-classes.test.ts`.
+
+### Task 20.2 — Adapters
+- `_shared/gold.ts` (tested against a response recorded 2026-12-10), `_shared/sec.ts`
+  (**not** checked against a live response), per-class routing in `market-data`, per-class
+  plausibility band, "source not configured" for a missing key. **Tests**: `gold.test.ts`,
+  `sec.test.ts`, `prices.test.ts`.
+
+### Task 20.3 — Type-checking the functions
+- The Deno entry points were never type-checked. `supabase/tsconfig.functions.json` with a
+  minimal Deno declaration now runs in `npm run typecheck`; it found a real error on its first
+  run. `resolveServiceKey` moved to `_shared/service-key.ts`.
+
+### Task 20.4 — Units and classes in the UI
+- `Stock`, `PositionInput` and `Position` carry `assetClass` and `unit`; the purchase form, stock
+  page, holdings list and delete dialog use the asset's unit; class badges on the stock page and
+  register; a fund's NAV shown to 4 decimals; staleness lag per class (`maxPriceLagFor`: funds 2
+  business days, others 1).
+
+### Task 20.5 — Manual price entry
+- `manual-price` Edge Function with pure validation (`_shared/manual-price.ts`), and a
+  closed-by-default form on the stock page with the same rules client-side
+  (`validateManualPriceDraft`). Price sources are named in words.
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ (now including the functions) · lint ✅ · 593
+tests across 56 files ✅ · build ✅.
+**Not verified**: nothing is deployed. Deploy order: `supabase db push` (0008, 0009), then
+`functions deploy market-data` and `functions deploy manual-price`, then set `SEC_API_KEY`. The
+SEC adapter's request parameters and response shape are unconfirmed until a key exists; a
+mismatch costs a missing fund price, never a wrong one. Average cost and price per unit are
+still rounded to 2 decimals for funds.
 
 ## PHASE 21 — Dividends Menu
 

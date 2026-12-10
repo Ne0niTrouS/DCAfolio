@@ -953,13 +953,16 @@ implementation plan. Everything stays in THB.
 
 ### 16.1 Assets
 
-`stocks` becomes the asset register rather than a second table beside it (Phase 20):
+`stocks` becomes the asset register rather than a second table beside it (Phase 20, migration
+`0009`); the table keeps its name. `market` is `SET` · `FUND` · `GOLD`, and
+`stocks_class_consistent` allows exactly one market and one unit per class. Gold 96.5% is
+registered as `GOLD965`. Funds are added by migration once their `proj_id` is confirmed:
 
 | Column | Notes |
 | --- | --- |
 | `asset_class` | `thai_stock` · `mutual_fund` · `gold` |
 | `currency` | `CHECK (currency = 'THB')` — the column exists so a later scope can widen it |
-| `provider_symbol` | what the adapter asks for: `PTT` (Yahoo adds `.BK`), the SEC `proj_id` and class, or the gold code |
+| `provider_symbol` | what the adapter asks for: null for a Thai stock (its symbol is used, Yahoo adds `.BK`); `<proj_id>:<fund_class_name>` for a fund, a bare proj_id meaning the `main` class; `association-bid` for gold |
 | `unit` | `share` · `unit` · `baht_weight` |
 
 `transactions.shares` keeps its name and meaning, "quantity received", at 4 dp — enough for fund
@@ -980,8 +983,10 @@ previous price (a gold price that moves 50% overnight is a parse error, not a ma
 `price_sync_logs` records every run: provider, started/completed, status, total, succeeded,
 failed, error. Written by the Edge Function only; readable by the signed-in user.
 
-Manual price entry writes `provider = 'manual'` through the Edge Function, never directly, so the
-price table keeps a single writer.
+Manual price entry goes through the `manual-price` Edge Function, never directly, so the browser
+keeps no write access to shared prices. It writes `provider = 'manual'`, one per asset and day,
+only for a signed-in caller who holds that asset (identity from the verified token), with a
+positive price of at most 4 decimals and a date no later than today in Bangkok.
 
 ### 16.3 Adapters
 
@@ -992,6 +997,12 @@ One Edge Function, one adapter per asset class, each returning `{ price, priceDa
 | `thai_stock` | Yahoo chart endpoint | `regularMarketPrice`, dated by `regularMarketTime` |
 | `mutual_fund` | SEC `GET /v2/fund/daily-info/nav` | `last_val` (NAV per unit) for `nav_date` |
 | `gold` | Hua Seng Heng `GetPriceSeacon` | `BidAssociation`, dated by `LastUpdateAssociation` |
+
+`MARKET_DATA_PROVIDER=mock` stands in for every class. Otherwise each class goes to its own
+source and one failing leaves the others' prices intact. Fund requests ask for a ten-day window
+of NAV dates and keep the newest for the register's class; without `SEC_API_KEY` funds are
+logged as "source not configured". The abnormal-price band is per class: 50% for stocks, 20% for
+gold and fund NAVs. Display precision: a fund's price to 4 decimals, everything else to 2.
 
 ### 16.4 Staleness
 

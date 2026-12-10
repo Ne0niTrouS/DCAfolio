@@ -149,7 +149,8 @@ npx supabase db push
 | `VITE_SUPABASE_URL` | browser | Supabase project URL — public by design |
 | `VITE_SUPABASE_ANON_KEY` | browser | Anon key — public by design; grants nothing on its own, because RLS decides access |
 | `VITE_MARKET_DATA_PROVIDER` | browser | Mirrors the server-side provider id so the browser knows not to resolve one itself; `yahoo` or `mock` |
-| `MARKET_DATA_PROVIDER` | Edge Function secret | Server-side provider id |
+| `MARKET_DATA_PROVIDER` | Edge Function secret | Server-side provider id for Thai stocks; `mock` stands in for every source |
+| `SEC_API_KEY` | Edge Function secret | SEC Open API subscription key, for mutual-fund NAV. Without it funds are logged as "source not configured" |
 
 **Never put a server secret in a `VITE_` variable** — anything with that prefix is compiled into
 the public bundle. The `service_role` key belongs only in Supabase Edge Function secrets. `.env`
