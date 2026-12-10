@@ -1,12 +1,13 @@
 import type { Portfolio } from '@dcafolio/calculation';
-import { formatShares } from '@dcafolio/shared';
-
 import { Panel } from '@/components/Panel';
 import { PieIcon } from '@/components/icons';
 import { useT } from '@/i18n/use-language';
 
 /**
  * Counts, not money — the KPI row already carries the amounts.
+ *
+ * There is no total quantity: since V2 a portfolio holds shares, fund units and
+ * baht-weight of gold, and adding them together gives a number with no unit.
  *
  * There is deliberately no cash balance: DCAfolio records purchases, not a cash
  * account, so any figure under that name would be invented.
@@ -16,7 +17,6 @@ export function SummaryCard({ portfolio }: { portfolio: Portfolio }) {
 
   const rows = [
     { label: t('dashboard.totalStocks'), value: String(portfolio.positions.length) },
-    { label: t('dashboard.totalSharesLabel'), value: formatShares(portfolio.totalShares) },
     {
       label: t('dashboard.transactionCount'),
       value: String(

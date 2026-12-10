@@ -6,12 +6,15 @@ import { Panel } from '@/components/Panel';
 import { PieIcon } from '@/components/icons';
 import { EmptyState, ErrorState } from '@/components/states';
 import { MarketStatusStrip } from '@/features/market-data/MarketStatusStrip';
+import { SyncLogPanel } from '@/features/market-data/SyncLogPanel';
 import { syncStateFrom } from '@/features/market-data/market-status';
 import { useLatestPrices } from '@/features/market-data/use-latest-prices';
 import { useMarketStatus } from '@/features/market-data/use-market-status';
 import { usePriceHistory } from '@/features/market-data/use-price-history';
+import { useSyncLogs } from '@/features/market-data/use-sync-logs';
 import { syncErrorKey, useSyncPrices } from '@/features/market-data/use-sync-prices';
 import { DashboardSkeleton } from '@/features/portfolio/DashboardSkeleton';
+import { AssetPerformanceTable } from '@/features/portfolio/AssetPerformanceTable';
 import { ClassAllocationPanel } from '@/features/portfolio/ClassAllocationPanel';
 import { PortfolioSummaryCard } from '@/features/portfolio/PortfolioSummaryCard';
 import { PortfolioValuePanel } from '@/features/portfolio/PortfolioValuePanel';
@@ -39,6 +42,7 @@ export function DashboardPage() {
     [portfolio.positions],
   );
   const priceHistory = usePriceHistory(heldIds);
+  const syncLogs = useSyncLogs();
   const valuePoints = useMemo(
     () => valueSeries(toHoldingHistories(transactions, priceHistory.data ?? [])),
     [transactions, priceHistory.data],
@@ -114,12 +118,19 @@ export function DashboardPage() {
             />
           </div>
 
+          <div className="enter" style={{ '--enter-delay': '165ms' } as CSSProperties}>
+            <AssetPerformanceTable positions={portfolio.positions} />
+          </div>
+
           <div
             className="enter grid gap-4 xl:grid-cols-[2fr_1fr]"
             style={{ '--enter-delay': '180ms' } as CSSProperties}
           >
             <RecentTransactions transactions={transactions} />
-            <SummaryCard portfolio={portfolio} />
+            <div className="flex flex-col gap-4">
+              <SummaryCard portfolio={portfolio} />
+              <SyncLogPanel logs={syncLogs.data ?? []} failed={syncLogs.isError} />
+            </div>
           </div>
         </>
       ) : null}
