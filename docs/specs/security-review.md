@@ -166,3 +166,17 @@ Still accepted: typed prices carry no author; dev-only tooling advisories.
 No other finding. Optional hardening outside V2 scope, for the owner to decide: TOTP two-factor
 (supported by Supabase on the free tier) and session time-boxing (a paid Supabase feature).
 
+## 12. Fifth V2 review (2026-12-10, Phase 27)
+
+| Finding | Severity | Fix |
+| --- | --- | --- |
+| Phase 26's recovery check trusted the URL hash `type=recovery` and supabase-js's `PASSWORD_RECOVERY` event, which supabase-js raises from that same hash. Anyone holding a session could open `/reset-password#type=recovery` and change the password, server-side *Secure password change* permitting. | Low (server setting is the real guard) | Recovery is read from the access token's signed `amr` claim (`recovery`), within fifteen minutes of following the link and once per link. |
+
+**Assumption to confirm after deploy**: that the project's tokens carry `amr: [{ method: "recovery", … }]`
+for a reset-link session. It is how Supabase Auth records the method, but it is checked here only
+against tokens built in tests; the reset-email round trip on the live project settles it. If it
+does not hold, the reset form will refuse every change — safe, and visible at once.
+
+No other finding. Further code review is unlikely to find much before the deploy; the open
+items are the dashboard settings and live checks in the runbook.
+

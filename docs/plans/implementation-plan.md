@@ -47,6 +47,7 @@ npm run build     # when the phase touched apps/web
 | 24 | V2 — Hardening (owner allowlist, CSP and headers, sign-up off, one sync at a time) | ✅ Complete (not deployed) |
 | 25 | V2 — Exact grants, cache on sign-out, pinned function imports | ✅ Complete (not deployed) |
 | 26 | V2 — Password change only from a reset link; 12-character minimum | ✅ Complete (not deployed) |
+| 27 | V2 — Recovery decided from the signed token | ✅ Complete (not deployed; amr assumption to confirm live) |
 
 ---
 
@@ -1195,4 +1196,28 @@ From the fourth review (`docs/specs/security-review.md` §11), test-first.
   hosted dashboard.
 
 **Not verified**: the reset-email round trip against the live project (it needs a real email).
+
+## PHASE 27 — Recovery From the Signed Token
+
+From the fifth review (`docs/specs/security-review.md` §12). `features/auth/recovery.ts` reads
+the access token's `amr` claim; the URL hash and the `PASSWORD_RECOVERY` event no longer count.
+Fifteen-minute window, one change per link. **Tests**: `recovery.test.ts`,
+`AuthProvider.test.tsx` (including the spoof that passed under Phase 26).
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 753 tests across 74 files ✅ · build ✅.
+**Not verified**: the `amr` claim on a live reset-link session (see the review).
+
+## What remains for V2
+
+No planned code phase is left. Remaining:
+
+1. **Deploy and live checks** (owner, with the runbook): sign-up off and probed; secure password
+   change and a 12-character policy; `OWNER_USER_ID`; `db push` (`0008`–`0013`); both functions;
+   the web build. Then: a sync, a manual price, a dividend, an export, the signed-in pages under
+   the CSP, and one reset-email round trip.
+2. **Mutual funds** — one small phase once an SEC subscription key exists: confirm the NAV
+   request against a live response, find the `proj_id` of `SCBS&P500A` and `SCB NQ`, and add them
+   by migration.
+3. **V2 Definition of Done** (`CLAUDE.md` §10.1) is then checked item by item against the live
+   project.
 
