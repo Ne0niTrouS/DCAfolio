@@ -49,6 +49,14 @@ const SUPABASE_SHIM = `
 
   grant usage on schema public to anon, authenticated, service_role;
   grant usage on schema auth to anon, authenticated, service_role;
+
+  -- The worst case for default privileges. What a hosted project grants on new
+  -- tables varies — this one's production project granted service_role
+  -- nothing (see 0006), others grant every API role everything. Granting all
+  -- here means a migration that forgets to revoke is caught by grants.test.ts
+  -- instead of shipping a table anon can read.
+  alter default privileges in schema public
+    grant all on tables to anon, authenticated, service_role;
 `;
 
 export const MIGRATIONS = [
@@ -64,6 +72,7 @@ export const MIGRATIONS = [
   '0010_dividends.sql',
   '0011_bangkok_dates.sql',
   '0012_one_running_sync.sql',
+  '0013_exact_grants.sql',
 ];
 
 export function migrationPath(migration: string): string {
