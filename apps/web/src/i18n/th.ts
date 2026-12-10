@@ -30,6 +30,22 @@ export const th: Dictionary = {
   'common.language': 'ภาษา',
   'common.account': 'บัญชีผู้ใช้',
 
+  'manualPrice.open': 'กรอกราคาเอง',
+  'manualPrice.title': 'กรอกราคาเอง',
+  'manualPrice.hint':
+    'ใช้เมื่อไม่มีแหล่งราคาให้สำหรับวันนั้น ระบบจะบันทึกเป็นราคาที่กรอกเองของวันที่นั้น',
+  'manualPrice.date': 'วันที่ของราคา',
+  'manualPrice.price': 'ราคาต่อ{unit} (บาท)',
+  'manualPrice.save': 'บันทึกราคา',
+  'manualPrice.saved': 'บันทึกแล้ว: {price} ของวันที่ {date}',
+  'manualPrice.sourceName': 'การกรอกเอง',
+  'manualPrice.priceRequired': 'กรุณากรอกราคา',
+  'manualPrice.pricePositive': 'ราคาต้องเป็นตัวเลขที่มากกว่า 0',
+  'manualPrice.priceDecimals': 'ทศนิยมได้ไม่เกิน 4 ตำแหน่ง',
+  'manualPrice.dateRequired': 'กรุณาเลือกวันที่ของราคา',
+  'manualPrice.dateFuture': 'วันที่ต้องไม่เป็นวันในอนาคต',
+  'manualPrice.notHeld': 'กรอกราคาได้เฉพาะสินทรัพย์ที่คุณถืออยู่',
+
   'assetClass.thai_stock': 'หุ้นไทย',
   'assetClass.mutual_fund': 'กองทุนรวม',
   'assetClass.gold': 'ทองคำ',

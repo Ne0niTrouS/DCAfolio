@@ -91,3 +91,48 @@ export function validateTransaction(
 export function hasErrors(errors: TransactionFieldErrors): boolean {
   return Object.keys(errors).length > 0;
 }
+
+export type ManualPriceDraft = { priceDate: string; price: string };
+
+export type ManualPriceCode =
+  | 'manualPrice.dateRequired'
+  | 'manualPrice.dateFuture'
+  | 'manualPrice.priceRequired'
+  | 'manualPrice.pricePositive'
+  | 'manualPrice.priceDecimals';
+
+export type ManualPriceFieldErrors = Partial<Record<keyof ManualPriceDraft, ManualPriceCode>>;
+
+/** Matches the stored precision, `numeric(18, 4)`: enough for a fund's NAV. */
+const PRICE_DECIMALS = 4;
+
+/**
+ * Feedback for the manual-price form. The `manual-price` Edge Function applies
+ * the same rules and is the one that decides; this exists so a mistake is
+ * caught before a round trip.
+ */
+export function validateManualPriceDraft(
+  draft: ManualPriceDraft,
+  today: string,
+): ManualPriceFieldErrors {
+  const errors: ManualPriceFieldErrors = {};
+
+  const date = draft.priceDate.trim();
+  if (!ISO_DATE.test(date)) {
+    errors.priceDate = 'manualPrice.dateRequired';
+  } else if (date > today) {
+    errors.priceDate = 'manualPrice.dateFuture';
+  }
+
+  // "60,450.00" is how a price is read off a shop's board.
+  const price = draft.price.replace(/,/g, '').trim();
+  if (!price) {
+    errors.price = 'manualPrice.priceRequired';
+  } else if (!isPositiveDecimal(price)) {
+    errors.price = 'manualPrice.pricePositive';
+  } else if (decimalPlaces(price) > PRICE_DECIMALS) {
+    errors.price = 'manualPrice.priceDecimals';
+  }
+
+  return errors;
+}

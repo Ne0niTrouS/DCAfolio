@@ -31,6 +31,23 @@ export const en = {
   'common.language': 'Language',
   'common.account': 'Account',
 
+  // --- manual price ---------------------------------------------------
+  'manualPrice.open': 'Enter a price manually',
+  'manualPrice.title': 'Manual price',
+  'manualPrice.hint':
+    'For a day no source has a price for. It is stored as a manual price for that date.',
+  'manualPrice.date': 'Price date',
+  'manualPrice.price': 'Price per {unit} (฿)',
+  'manualPrice.save': 'Save price',
+  'manualPrice.saved': 'Saved: {price} for {date}.',
+  'manualPrice.sourceName': 'manual entry',
+  'manualPrice.priceRequired': 'Enter the price.',
+  'manualPrice.pricePositive': 'The price must be a number greater than 0.',
+  'manualPrice.priceDecimals': 'Use at most 4 decimal places.',
+  'manualPrice.dateRequired': 'Choose the date the price is for.',
+  'manualPrice.dateFuture': 'The date cannot be in the future.',
+  'manualPrice.notHeld': 'You can only set a price for something you hold.',
+
   // --- asset classes and units ----------------------------------------
   'assetClass.thai_stock': 'Thai stock',
   'assetClass.mutual_fund': 'Mutual fund',

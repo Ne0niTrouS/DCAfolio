@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { hasErrors, validateTransaction, type TransactionDraft } from '../validation';
+import {
+  hasErrors,
+  validateManualPriceDraft,
+  validateTransaction,
+  type TransactionDraft,
+} from '../validation';
 
 const TODAY = '2026-08-20';
 
@@ -103,5 +108,44 @@ describe('validateTransaction', () => {
       'stockId',
     ]);
     expect(hasErrors(errors)).toBe(true);
+  });
+});
+
+describe('validateManualPriceDraft', () => {
+  const TODAY = '2026-12-10';
+
+  it('accepts a positive price for today or earlier', () => {
+    expect(
+      validateManualPriceDraft({ priceDate: '2026-12-09', price: '60450' }, TODAY),
+    ).toEqual({});
+    expect(validateManualPriceDraft({ priceDate: TODAY, price: '12.3456' }, TODAY)).toEqual({});
+  });
+
+  it('accepts thousands separators', () => {
+    expect(validateManualPriceDraft({ priceDate: TODAY, price: '60,450.00' }, TODAY)).toEqual(
+      {},
+    );
+  });
+
+  it.each([
+    ['', 'manualPrice.priceRequired'],
+    ['0', 'manualPrice.pricePositive'],
+    ['-1', 'manualPrice.pricePositive'],
+    ['abc', 'manualPrice.pricePositive'],
+    ['1.23456', 'manualPrice.priceDecimals'],
+  ])('flags the price %j', (price, code) => {
+    expect(validateManualPriceDraft({ priceDate: TODAY, price }, TODAY)).toEqual({
+      price: code,
+    });
+  });
+
+  it.each([
+    ['', 'manualPrice.dateRequired'],
+    ['10/12/2026', 'manualPrice.dateRequired'],
+    ['2026-12-11', 'manualPrice.dateFuture'],
+  ])('flags the date %j', (priceDate, code) => {
+    expect(validateManualPriceDraft({ priceDate, price: '1' }, TODAY)).toEqual({
+      priceDate: code,
+    });
   });
 });

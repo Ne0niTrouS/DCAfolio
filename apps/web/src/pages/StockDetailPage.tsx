@@ -5,11 +5,14 @@ import {
   formatMoney,
   formatShares,
   priceDecimals,
+  todayIsoDate,
 } from '@dcafolio/shared';
 import { Link, useParams } from 'react-router-dom';
 
 import { SignedMoney, SignedPercent } from '@/components/SignedValue';
 import { EmptyState, ErrorState } from '@/components/states';
+import { ManualPriceForm } from '@/features/market-data/ManualPriceForm';
+import { providerLabel } from '@/features/market-data/market-status';
 import { StockDetailSkeleton } from '@/features/portfolio/StockDetailSkeleton';
 import { usePortfolio } from '@/features/portfolio/use-portfolio';
 import { useT } from '@/i18n/use-language';
@@ -112,11 +115,16 @@ export function StockDetailPage() {
         {position.priceStatus === 'missing'
           ? t('stock.noPriceCaptured')
           : t(position.priceStatus === 'stale' ? 'stock.priceFromCached' : 'stock.priceFrom', {
-              provider: position.provider ?? UNAVAILABLE,
+              provider:
+                position.provider === 'manual'
+                  ? t('manualPrice.sourceName')
+                  : (providerLabel(position.provider) ?? UNAVAILABLE),
               date: formatDate(position.priceDate),
               time: relative(position.priceCapturedAt),
             })}
       </p>
+
+      <ManualPriceForm stockId={position.stockId} unit={position.unit} today={todayIsoDate()} />
 
       <section aria-labelledby="purchase-history-heading">
         <h2

@@ -141,7 +141,8 @@ describe('StockDetailPage', () => {
     expect(
       await screen.findByText(
         phrase('stock.priceFrom', {
-          provider: 'mock',
+          // The source's readable name, not its id.
+          provider: 'Mock provider',
           date: formatDate(TODAY),
           time: phrase('time.justNow'),
         }),
