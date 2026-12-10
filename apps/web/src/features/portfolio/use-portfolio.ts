@@ -34,6 +34,7 @@ export function toPositionInputs(
                 price: price.price,
                 provider: price.provider,
                 capturedAt: price.capturedAt,
+                priceDate: price.priceDate,
                 status: price.status,
               }
             : null,

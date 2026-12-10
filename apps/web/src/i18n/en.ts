@@ -248,8 +248,8 @@ export const en = {
   'stock.emptyTitle': 'No purchases recorded for {symbol}.',
   'stock.emptyBody': 'Once you record a purchase of this stock it will appear here.',
   'stock.noPriceCaptured': 'No market price has been captured for this stock yet.',
-  'stock.priceFrom': 'Price from {provider}, updated {time}',
-  'stock.priceFromCached': 'Price from {provider}, updated {time} — cached, may be out of date',
+  'stock.priceFrom': 'Price from {provider} for {date}, updated {time}',
+  'stock.priceFromCached': 'Price from {provider} for {date}, updated {time} — out of date',
 } as const;
 
 export type TranslationKey = keyof typeof en;

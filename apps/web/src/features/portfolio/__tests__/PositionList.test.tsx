@@ -25,6 +25,7 @@ function position(symbol: string, allocation: number): Position {
     priceStatus: 'fresh',
     provider: 'yahoo',
     priceCapturedAt: '2026-08-28T09:00:00.000Z',
+    priceDate: '2026-08-28',
   };
 }
 

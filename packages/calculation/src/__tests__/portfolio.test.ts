@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { computePortfolio, computePosition, type PositionInput } from '../portfolio';
 
 function priced(price: string, status: 'fresh' | 'stale' = 'fresh') {
-  return { price, provider: 'mock', capturedAt: '2026-08-20T09:00:00.000Z', status };
+  return {
+    price,
+    provider: 'mock',
+    capturedAt: '2026-08-20T09:00:00.000Z',
+    priceDate: '2026-08-20',
+    status,
+  };
 }
 
 const CPALL: PositionInput = {

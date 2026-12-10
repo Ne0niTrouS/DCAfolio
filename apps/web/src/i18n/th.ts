@@ -245,6 +245,6 @@ export const th: Dictionary = {
   'stock.emptyTitle': 'ยังไม่มีรายการซื้อ {symbol}',
   'stock.emptyBody': 'เมื่อคุณบันทึกรายการซื้อหุ้นตัวนี้ ข้อมูลจะแสดงที่นี่',
   'stock.noPriceCaptured': 'ยังไม่มีการบันทึกราคาตลาดของหุ้นตัวนี้',
-  'stock.priceFrom': 'ราคาจาก {provider} อัปเดต {time}',
-  'stock.priceFromCached': 'ราคาจาก {provider} อัปเดต {time} — จากแคช อาจไม่เป็นปัจจุบัน',
+  'stock.priceFrom': 'ราคาจาก {provider} ของวันที่ {date} อัปเดต {time}',
+  'stock.priceFromCached': 'ราคาจาก {provider} ของวันที่ {date} อัปเดต {time} — ไม่เป็นปัจจุบัน',
 };

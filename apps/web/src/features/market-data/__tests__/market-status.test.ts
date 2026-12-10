@@ -11,6 +11,7 @@ function price(overrides: Partial<MarketPrice> = {}): MarketPrice {
     price: '40.25',
     provider: 'yahoo',
     capturedAt: '2026-08-27T09:00:00.000Z',
+    priceDate: '2026-08-27',
     status: 'fresh',
     ...overrides,
   };

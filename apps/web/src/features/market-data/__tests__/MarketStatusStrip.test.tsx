@@ -14,6 +14,7 @@ function price(overrides: Partial<MarketPrice> = {}): MarketPrice {
     price: '40.25',
     provider: 'yahoo',
     capturedAt: new Date().toISOString(),
+    priceDate: '2026-08-27',
     status: 'fresh',
     ...overrides,
   };

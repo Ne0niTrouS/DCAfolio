@@ -100,6 +100,7 @@ export function StockDetailPage() {
           ? t('stock.noPriceCaptured')
           : t(position.priceStatus === 'stale' ? 'stock.priceFromCached' : 'stock.priceFrom', {
               provider: position.provider ?? UNAVAILABLE,
+              date: formatDate(position.priceDate),
               time: relative(position.priceCapturedAt),
             })}
       </p>

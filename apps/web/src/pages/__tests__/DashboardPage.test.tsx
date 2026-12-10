@@ -1,3 +1,4 @@
+import { bangkokDate } from '@dcafolio/shared';
 import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -64,6 +65,8 @@ function priceRow(overrides: Record<string, unknown> = {}) {
     price: '65.00',
     provider: 'mock',
     captured_at: new Date().toISOString(),
+    // Today in Bangkok, so the price reads as current whenever the suite runs.
+    price_date: bangkokDate(new Date()),
     is_stale: false,
     ...overrides,
   };
@@ -175,7 +178,7 @@ describe('DashboardPage', () => {
 
   it('labels a cached price instead of passing it off as live', async () => {
     state.transactions = [TRANSACTION_ROW];
-    state.prices = [priceRow({ captured_at: '2026-08-19T09:00:00.000Z' })];
+    state.prices = [priceRow({ price_date: '2026-08-19' })];
     render();
 
     expect(await screen.findByText(phrase('market.cachedBadge'))).toBeInTheDocument();

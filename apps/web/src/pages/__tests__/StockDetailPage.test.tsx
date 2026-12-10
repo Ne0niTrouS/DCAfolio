@@ -1,3 +1,4 @@
+import { bangkokDate, formatDate } from '@dcafolio/shared';
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes } from 'react-router-dom';
@@ -71,6 +72,9 @@ function render(symbol: string) {
   );
 }
 
+// Today in Bangkok, so the price reads as current whenever the suite runs.
+const TODAY = bangkokDate(new Date())!;
+
 beforeEach(() => {
   state.transactions = [
     transactionRow('t1', '39250.00', '625', '2026-06-09'),
@@ -83,6 +87,7 @@ beforeEach(() => {
       price: '65.25',
       provider: 'mock',
       captured_at: new Date().toISOString(),
+      price_date: TODAY,
       is_stale: false,
     },
   ];
@@ -114,12 +119,16 @@ describe('StockDetailPage', () => {
     );
   });
 
-  it('names the provider and how old the price is', async () => {
+  it('names the provider, the day the price describes and when it was fetched', async () => {
     render('CPALL');
 
     expect(
       await screen.findByText(
-        phrase('stock.priceFrom', { provider: 'mock', time: phrase('time.justNow') }),
+        phrase('stock.priceFrom', {
+          provider: 'mock',
+          date: formatDate(TODAY),
+          time: phrase('time.justNow'),
+        }),
       ),
     ).toBeInTheDocument();
   });

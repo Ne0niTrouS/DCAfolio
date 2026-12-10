@@ -22,6 +22,8 @@ export type PriceInput = {
   price: string;
   provider: string;
   capturedAt: string;
+  /** Business day the price describes, `YYYY-MM-DD`. */
+  priceDate: string;
   status: Exclude<PriceStatus, 'missing'>;
 };
 
@@ -51,6 +53,7 @@ export type Position = {
   priceStatus: PriceStatus;
   provider: string | null;
   priceCapturedAt: string | null;
+  priceDate: string | null;
 };
 
 export type Portfolio = {
@@ -97,6 +100,7 @@ export function computePosition(input: PositionInput): Position {
     priceStatus: input.price?.status ?? 'missing',
     provider: input.price?.provider ?? null,
     priceCapturedAt: input.price?.capturedAt ?? null,
+    priceDate: input.price?.priceDate ?? null,
   };
 }
 

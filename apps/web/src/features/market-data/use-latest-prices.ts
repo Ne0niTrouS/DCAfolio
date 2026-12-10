@@ -15,30 +15,28 @@ export type LatestPriceRow = {
   price: string | number;
   provider: string;
   captured_at: string;
+  price_date: string;
   is_stale: boolean;
 };
 
 /**
  * Staleness is decided at read time, not only when the row was written.
  *
- * By the date the price belongs to rather than its age in minutes: an evening
- * reading of today's close is current, and yesterday's close stays current
- * until today's should exist. If the refresh job stops, the date keeps moving
- * and the price goes stale on its own — `is_stale` can only make a price more
- * suspect, never less.
- *
- * Until prices carry their own date, the Bangkok date of the capture stands in.
+ * By the day the price describes rather than when it was fetched: an evening
+ * read of today's close is current, yesterday's close stays current until
+ * today's should exist, and Monday's close fetched on Wednesday is still
+ * Monday's. If syncing stops, the date keeps moving and the price goes stale on
+ * its own — `is_stale` can only make a price more suspect, never less.
  */
 export function resolvePriceStatus(
-  capturedAt: string,
+  priceDate: string,
   isStale: boolean,
   now: Date = new Date(),
 ): 'fresh' | 'stale' {
   if (isStale) return 'stale';
 
-  const priceDate = bangkokDate(capturedAt);
   const today = bangkokDate(now);
-  if (priceDate === null || today === null) return 'stale';
+  if (today === null) return 'stale';
 
   return isPriceDateCurrent(priceDate, today, PRICE_MAX_LAG_BUSINESS_DAYS) ? 'fresh' : 'stale';
 }
@@ -50,14 +48,15 @@ export function mapLatestPrice(row: LatestPriceRow, now: Date = new Date()): Mar
     price: typeof row.price === 'string' ? row.price : String(row.price),
     provider: row.provider,
     capturedAt: row.captured_at,
-    status: resolvePriceStatus(row.captured_at, row.is_stale, now),
+    priceDate: row.price_date,
+    status: resolvePriceStatus(row.price_date, row.is_stale, now),
   };
 }
 
 export async function fetchLatestPrices(): Promise<MarketPrice[]> {
   const { data, error } = await supabase
     .from('latest_market_prices')
-    .select('stock_id, symbol, price::text, provider, captured_at, is_stale');
+    .select('stock_id, symbol, price::text, provider, captured_at, price_date, is_stale');
 
   if (error) throw error;
 

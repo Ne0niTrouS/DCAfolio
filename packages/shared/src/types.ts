@@ -45,8 +45,10 @@ export type MarketPrice = {
   /** Decimal string, THB. */
   price: string;
   provider: string;
-  /** ISO timestamp. */
+  /** ISO timestamp of when DCAfolio fetched it. */
   capturedAt: string;
+  /** Business day the price describes, `YYYY-MM-DD` (Bangkok). */
+  priceDate: string;
   status: PriceStatus;
 };
 
