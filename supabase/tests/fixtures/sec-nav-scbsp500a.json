@@ -1,0 +1,46 @@
+{
+  "message": "success",
+  "page_size": 100,
+  "next_cursor": "",
+  "items": [
+    {
+      "proj_id": "M0643_2555",
+      "unique_id": "C0000000239",
+      "fund_class_name": "SCBS&P500A",
+      "nav_date": "2026-11-23",
+      "net_asset": 11591158150.88,
+      "last_val": 36.2474,
+      "sell_price": 36.4396,
+      "buy_price": 36.2365,
+      "sell_swap_price": 36.2365,
+      "buy_swap_price": 36.4396,
+      "last_upd_date": "2026-11-25T00:06:13.96"
+    },
+    {
+      "proj_id": "M0643_2555",
+      "unique_id": "C0000000239",
+      "fund_class_name": "SCBS&P500A",
+      "nav_date": "2026-11-24",
+      "net_asset": 11530819983.38,
+      "last_val": 36.0632,
+      "sell_price": 36.2544,
+      "buy_price": 36.0524,
+      "sell_swap_price": 36.0524,
+      "buy_swap_price": 36.2544,
+      "last_upd_date": "2026-11-26T00:01:27.53"
+    },
+    {
+      "proj_id": "M0643_2555",
+      "unique_id": "C0000000239",
+      "fund_class_name": "SCBS&P500A",
+      "nav_date": "2026-11-25",
+      "net_asset": 11571099049.71,
+      "last_val": 35.9581,
+      "sell_price": 36.1488,
+      "buy_price": 35.9473,
+      "sell_swap_price": 35.9473,
+      "buy_swap_price": 36.1488,
+      "last_upd_date": "2026-11-27T00:01:29.963"
+    }
+  ]
+}

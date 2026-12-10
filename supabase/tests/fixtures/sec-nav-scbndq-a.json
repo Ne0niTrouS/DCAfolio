@@ -1,0 +1,46 @@
+{
+  "message": "success",
+  "page_size": 100,
+  "next_cursor": "",
+  "items": [
+    {
+      "proj_id": "M0311_2564",
+      "unique_id": "C0000000239",
+      "fund_class_name": "SCBNDQ(A)",
+      "nav_date": "2026-11-23",
+      "net_asset": 5825176871.32,
+      "last_val": 15.1318,
+      "sell_price": 15.1364,
+      "buy_price": 15.1273,
+      "sell_swap_price": 15.1273,
+      "buy_swap_price": 15.1364,
+      "last_upd_date": "2026-11-25T00:06:13.96"
+    },
+    {
+      "proj_id": "M0311_2564",
+      "unique_id": "C0000000239",
+      "fund_class_name": "SCBNDQ(A)",
+      "nav_date": "2026-11-24",
+      "net_asset": 5714399220.83,
+      "last_val": 14.8341,
+      "sell_price": 14.8387,
+      "buy_price": 14.8296,
+      "sell_swap_price": 14.8296,
+      "buy_swap_price": 14.8387,
+      "last_upd_date": "2026-11-26T00:01:27.53"
+    },
+    {
+      "proj_id": "M0311_2564",
+      "unique_id": "C0000000239",
+      "fund_class_name": "SCBNDQ(A)",
+      "nav_date": "2026-11-25",
+      "net_asset": 5707972049.69,
+      "last_val": 14.7345,
+      "sell_price": 14.739,
+      "buy_price": 14.7301,
+      "sell_swap_price": 14.7301,
+      "buy_swap_price": 14.739,
+      "last_upd_date": "2026-11-27T00:01:29.963"
+    }
+  ]
+}

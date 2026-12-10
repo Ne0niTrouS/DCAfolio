@@ -262,10 +262,16 @@ async function fetchFunds(assets: HeldAsset[], now: Date): Promise<ClassResult> 
     }
 
     try {
-      const response = await fetch(navUrl(fund.projId, start, today), {
+      const response = await fetch(navUrl(fund.projId, fund.fundClass, start, today), {
         headers: { [SEC_KEY_HEADER]: key, Accept: 'application/json' },
         signal: AbortSignal.timeout(10_000),
       });
+      // 204 is how the SEC says "no NAV in that window" — an empty body, not
+      // JSON. It means no price, not a failure worth a warning.
+      if (response.status === 204) {
+        quotes[asset.symbol] = null;
+        return;
+      }
       if (!response.ok) {
         console.warn(`SEC returned ${response.status} for ${asset.symbol}`);
         quotes[asset.symbol] = null;

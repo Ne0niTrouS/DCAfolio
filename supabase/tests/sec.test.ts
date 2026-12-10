@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
+import { readFileSync } from 'node:fs';
+
 import {
+  NAV_LOOKBACK_DAYS,
   navUrl,
   parseFundSymbol,
   parseNavQuote,
   SEC_PROVIDER_ID,
 } from '../functions/_shared/sec.ts';
+
+/** Recorded from the live API on 2026-12-10, trimmed to the last three NAV dates. */
+const recorded = (name: string): unknown =>
+  JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'));
 
 /**
  * Shaped from the field list the SEC publishes for the NAV response and from
@@ -51,10 +58,44 @@ describe('parseFundSymbol', () => {
 });
 
 describe('navUrl', () => {
-  it('asks for a window of NAV dates for one project', () => {
-    expect(navUrl('M0000_2560', '2026-11-30', '2026-12-10')).toBe(
-      'https://api.sec.or.th/v2/fund/daily-info/nav?proj_id=M0000_2560&start_nav_date=2026-11-30&end_nav_date=2026-12-10',
+  it('asks for one class of one project over a window of NAV dates', () => {
+    // Measured: without the class filter a fund with nine classes fills the
+    // first 100-row page with its oldest days, and the newest NAV is the part
+    // that does not arrive.
+    expect(navUrl('M0643_2555', 'SCBS&P500A', '2026-10-26', '2026-12-10')).toBe(
+      'https://api.sec.or.th/v2/fund/daily-info/nav?proj_id=M0643_2555&fund_class_name=SCBS%26P500A&start_nav_date=2026-10-26&end_nav_date=2026-12-10',
     );
+  });
+
+  it('leaves a single-class fund unfiltered', () => {
+    expect(navUrl('M0698_2569', 'main', '2026-10-26', '2026-12-10')).toBe(
+      'https://api.sec.or.th/v2/fund/daily-info/nav?proj_id=M0698_2569&start_nav_date=2026-10-26&end_nav_date=2026-12-10',
+    );
+  });
+
+  it('looks back far enough to reach a NAV the SEC publishes late', () => {
+    // On 2026-12-10 the newest NAV of every fund checked was 2026-11-25:
+    // fifteen days behind. A ten-day window found nothing at all.
+    expect(NAV_LOOKBACK_DAYS).toBeGreaterThanOrEqual(30);
+  });
+});
+
+describe('parseNavQuote against recorded responses', () => {
+  it('reads SCBS&P500A at its newest NAV date', () => {
+    expect(
+      parseNavQuote('SCBS&P500A', 'SCBS&P500A', recorded('sec-nav-scbsp500a'), NOW),
+    ).toEqual({
+      symbol: 'SCBS&P500A',
+      price: '35.9581',
+      provider: SEC_PROVIDER_ID,
+      capturedAt: NOW.toISOString(),
+      priceDate: '2026-11-25',
+    });
+  });
+
+  it('reads SCBNDQ(A) at its newest NAV date', () => {
+    const quote = parseNavQuote('SCBNDQ(A)', 'SCBNDQ(A)', recorded('sec-nav-scbndq-a'), NOW);
+    expect(quote).toMatchObject({ price: '14.7345', priceDate: '2026-11-25' });
   });
 });
 

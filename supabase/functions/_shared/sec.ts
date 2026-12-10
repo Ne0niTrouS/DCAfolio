@@ -4,10 +4,9 @@
 // to account. The API is official and documented (context.md §8.3) and needs a
 // subscription key, held as the SEC_API_KEY Edge Function secret.
 //
-// NOT YET CHECKED AGAINST A LIVE RESPONSE: no key was available when this was
-// written. The request parameters and field names come from the SEC's field
-// list and an open-source client of the same API. Anything unexpected parses
-// to null, so a mismatch costs a missing price, never a wrong one.
+// Checked against the live API on 2026-12-10; supabase/tests/fixtures holds the
+// responses recorded that day. Anything unexpected still parses to null, so a
+// change on the SEC's side costs a missing price, never a wrong one.
 
 export const SEC_PROVIDER_ID = 'sec';
 
@@ -15,8 +14,13 @@ const NAV_ENDPOINT = 'https://api.sec.or.th/v2/fund/daily-info/nav';
 
 export const SEC_KEY_HEADER = 'Ocp-Apim-Subscription-Key';
 
-/** NAV is published the business day after the date it describes. */
-export const NAV_LOOKBACK_DAYS = 10;
+/**
+ * How far back to ask for NAVs. Normally the SEC publishes a NAV two days
+ * after its date, but on 2026-12-10 the newest NAV of every fund checked was
+ * 2026-11-25, fifteen days behind. A short window then finds nothing at all;
+ * 45 days of one class stays well inside one 100-row page.
+ */
+export const NAV_LOOKBACK_DAYS = 45;
 
 export type Quote = {
   symbol: string;
@@ -39,12 +43,22 @@ export function parseFundSymbol(
   return { projId, fundClass: fundClass.trim() };
 }
 
-export function navUrl(projId: string, startDate: string, endDate: string): string {
-  const params = new URLSearchParams({
-    proj_id: projId,
-    start_nav_date: startDate,
-    end_nav_date: endDate,
-  });
+/**
+ * One class of one project. Without the class filter a fund with several
+ * classes fills the first 100-row page with its oldest days, oldest first, and
+ * the newest NAV — the one wanted — does not arrive. A fund without classes
+ * ("main") is asked for as a whole.
+ */
+export function navUrl(
+  projId: string,
+  fundClass: string,
+  startDate: string,
+  endDate: string,
+): string {
+  const params = new URLSearchParams({ proj_id: projId });
+  if (fundClass.toLowerCase() !== 'main') params.set('fund_class_name', fundClass);
+  params.set('start_nav_date', startDate);
+  params.set('end_nav_date', endDate);
   return `${NAV_ENDPOINT}?${params.toString()}`;
 }
 
