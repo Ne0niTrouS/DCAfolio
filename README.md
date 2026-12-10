@@ -214,21 +214,25 @@ cost are always real — they come from your own transactions.
 ### The Sync button
 
 The dashboard's market strip carries a **Sync prices** button. It invokes the `market-data` Edge
-Function, which fetches only the symbols you actually hold, writes them to the price cache, and
-reports what it achieved — how many prices are fresh, how many are re-published cache entries, and
-why. A refresh that fetched nothing must not read like one that worked.
+Function, which fetches only the assets you actually hold — Thai stocks from Yahoo, gold from Hua
+Seng Heng, mutual funds from the SEC Open API — writes one price per asset and day, and reports
+what it achieved: how many were updated and how many were not, and why. Every run is recorded in
+`price_sync_logs`. A refresh that fetched nothing must not read like one that worked.
 
 The browser never calls the provider itself. A **15-minute cooldown is enforced inside the
 function**, not by disabling the button: a page-reload loop presses nothing and would otherwise
 reach the provider on every load. A refused call comes back as "prices are recent, try again in
 *n* minutes".
 
-A price fetched while the SET is closed is the previous close however fresh the request was, so it
-is stored flagged and shown as cached.
+Every price carries the business day it describes (`price_date`). A close fetched the next
+morning is filed under the day it traded, and a price is judged stale by that date, not by
+minutes since it was fetched: it is current while it is no more than one business day old (two
+for a fund, whose NAV is published a day late).
 
-When a provider fails, the Edge Function re-publishes the last successful price marked stale; the
-dashboard keeps working and says the number is cached. A price older than 30 minutes is treated
-as stale at read time, so a stopped refresh job cannot make an old price look current.
+When a source fails, or returns a price too far from the last to be believed, nothing is written
+for that asset: the previous price stays, reads as stale by its own date, and the failure is in
+the sync log. No price is ever copied forward under a newer date. A price can also be typed in
+by hand from an asset's page, through the `manual-price` Edge Function.
 
 ---
 

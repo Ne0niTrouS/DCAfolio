@@ -1013,14 +1013,22 @@ a stale badge — that errs toward caution, never toward vouching for an old pri
 
 ### 16.5 Dividends
 
-A separate table and a separate menu (Phase 21): pay date, asset, net amount received, optional
-note. Owner-only RLS on all four commands, exactly like `transactions`. Dividends never change
-quantity or cost; they add to income, and
+A separate table (`0010_dividends.sql`) and a separate menu, `/dividends` (Phase 21): pay date,
+asset, net amount received after withholding tax (`numeric(18,2)`, positive), optional note of at
+most 200 characters. `user_id` defaults to `auth.uid()`; owner-only RLS on all four commands,
+exactly like `transactions`. A dividend can be recorded only against an asset the owner holds.
+Dividends never change quantity or cost; they add to income, and
 
 ```
 Total return   = Unrealised P/L + Dividend income
 Return %       = Total return / Total invested × 100
 ```
+
+At portfolio level, dividend income counts every dividend received, while total return and its
+percentage cover only the positions with a price — the set profit/loss covers — against
+`pricedInvested`. A position without a price contributes dividends to income and nothing to a
+return that could not be measured for it. The stock page shows dividends received and total
+return only once a dividend exists for that asset; before that they would repeat profit/loss.
 
 ### 16.6 Portfolio over time
 

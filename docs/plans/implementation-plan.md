@@ -41,7 +41,7 @@ npm run build     # when the phase touched apps/web
 | 18 | V2 — Scope Documents & Correctness Fixes | ✅ Complete (Edge Function change not yet redeployed) |
 | 19 | V2 — Price Foundation (price date, no duplicates, sync log) | ✅ Complete (migration and function not yet deployed) |
 | 20 | V2 — Assets & Adapters (funds via SEC, gold via HSH, manual price) | ✅ Complete (not deployed; SEC adapter unverified without a key) |
-| 21 | V2 — Dividends Menu | ⏳ Planned |
+| 21 | V2 — Dividends Menu | ✅ Complete (migration not yet deployed) |
 | 22 | V2 — Dashboard (allocation by class, value over time, sync log) | ⏳ Planned |
 
 ---
@@ -1074,8 +1074,27 @@ still rounded to 2 decimals for funds.
 
 ## PHASE 21 — Dividends Menu
 
-`dividends` table with owner-only RLS on all four commands; its own page with add/edit/delete;
-dividend income in the calculation package and in total return; export.
+### Task 21.1 — Table (`0010_dividends.sql`)
+- `dividends` with `user_id default auth.uid()`, positive `numeric(18,2)` amount, pay date not in
+  the future, note ≤ 200 characters, `updated_at` trigger, owner-only RLS on all four commands.
+  **Tests**: `supabase/tests/dividends.test.ts` (ownership, forging an owner, constraints, RLS
+  for select/update/hand-over/delete, anon denied).
+
+### Task 21.2 — Calculation
+- `PositionInput.dividends`; `Position` and `Portfolio` gain `dividendIncome`, `totalReturn`,
+  `totalReturnPercent`; `sumMoney` exported. Coverage stays at 100% of statements.
+
+### Task 21.3 — The menu
+- `/dividends` page in the navigation: list, total, add/edit/delete dialogs, only held assets
+  offered; `validateDividend` in `packages/shared`; stock page shows dividends received and total
+  return once one exists. **Tests**: `DividendsPage.test.tsx` (8), `use-portfolio.test.ts`,
+  `StockDetailPage.test.tsx`, `validation.test.ts`.
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 638 tests across 58 files ✅ ·
+build ✅.
+**Not verified**: `0010` is not applied to the live project (`supabase db push`).
+**Deferred to Phase 22**: dividends on the dashboard overview, and dividends in the CSV/XLSX
+export — the export is still purchases only.
 
 ## PHASE 22 — Dashboard
 
