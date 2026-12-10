@@ -1,7 +1,8 @@
 # Market Data Provider Evaluation
 
-First evaluated: **2026-08-20**. Revised: **2026-08-27**. Decision owner: DCAfolio (personal
-project). Related: [`design.md`](design.md) §9 · [`../../context.md`](../../context.md) §8
+First evaluated: **2026-08-20**. Revised: **2026-08-27**. Mutual-fund appendix added:
+**2026-12-09**. Decision owner: DCAfolio (personal project).
+Related: [`design.md`](design.md) §9 · [`../../context.md`](../../context.md) §8
 
 ## Decision
 
@@ -112,6 +113,84 @@ Revisit if any of the following becomes true:
 - The owner accepts a paid data plan (an explicit scope and cost decision — see `CLAUDE.md` §3.3).
 - SET publishes a free quote API for personal use.
 
+## Appendix: SEC Open API, evaluated for mutual-fund NAV
+
+Measured **2026-12-09**. **This is an evaluation, not a decision.** Mutual funds are out of V1
+scope (`CLAUDE.md` §3.2) and nothing here is implemented. It is recorded because the evidence
+has a shelf life: endpoints, quotas and publication times change, and the next person to ask
+"can DCAfolio track a fund?" should not have to measure this again from nothing.
+
+Prompted by a request to support `SCBS&P500A`, an SCB feeder fund tracking the S&P 500.
+
+### What is live
+
+The developer portal that every third-party library points at — `api-portal.sec.or.th` — no
+longer resolves. The current service is `api.sec.or.th`, documented at
+[SEC Open Data](https://secopendata.sec.or.th/sec-open-apis).
+
+| Question | Result |
+| --- | --- |
+| Is the NAV endpoint real? | Yes. `GET /v2/fund/daily-info/nav` answers `401` with *"Access denied due to missing subscription key"*, while an invented path answers `404 {"message":"Resource not found"}`. The gateway routes it; only the key is missing. |
+| Can a fund be found by its abbreviation? | Yes. `GET /v2/fund/general-info/profiles?project_info=…` matches `proj_abbr_name` as a partial search and returns `proj_id` in the form `{Type}{ID}_YYYY`. Live funds are those with `fund_status` of `IPO` or `Registered`. |
+| How is a key supplied? | Header `Ocp-Apim-Subscription-Key`. Self-service: register, then Profile → Subscriptions → Subscribe. |
+| How often does the data change? | Twice a day. The overview states the API's data is updated at **09:30 and 17:30**. |
+| What is the quota? | 5,000 calls per 300 seconds across all products, with a documented `421` for throttling and advice to leave ≥16 ms between requests. |
+
+### What the NAV response carries
+
+`items[]` holds `proj_id`, `nav_date`, `fund_class_name` (`"main"` when the fund has no unit
+classes), `net_asset`, `last_val` (NAV per unit), `unique_id`, `last_upd_date` — and, separately,
+`sell_price` and `buy_price`.
+
+Those last two matter more than they look. A fund is bought at `sell_price` and redeemed at
+`buy_price`, and the two are not the same number. Valuing a holding at `last_val` would overstate
+what the position is actually worth on exit, in exactly the way quoting a gold shop's selling
+price back to its owner would. `Quote` in `packages/shared/src/market-data.ts` carries a single
+`price`, which is sufficient for a SET listing and is not sufficient here.
+
+### Against the `context.md` §8 criteria
+
+| Criterion | Yahoo | SEC Open API |
+| --- | --- | --- |
+| 1. Covers the instrument needed | Yes (SET) | Yes (Thai mutual funds) |
+| 2. Currently available | Yes | Yes — measured |
+| 3. Free tier sufficient for one person | Yes | Yes — 5,000 / 300 s |
+| 4. Terms permit this use | **No** | Yes |
+| 5. Personal use allowed | **No** | Yes |
+| 6. API-key requirement understood | Yes | Yes |
+| 7. No unauthorized scraping | **No** | Yes — official, documented |
+
+SEC Open Data states that its data is open to everyone free of charge, for commercial and
+personal use alike. The only restriction found in the
+[website policy](https://www.sec.or.th/TH/Pages/Footer/WebsitePolicy.aspx) concerns reuse of the
+SEC's name and logo, which requires prior written consent and which DCAfolio has no reason to do.
+
+This is the first candidate to pass all seven criteria. Yahoo fails three and is in use only
+under the explicit acceptance recorded in `context.md` §8.1.
+
+### Not verified
+
+- **Whether `SCBS&P500A` is in the data.** The gateway rejects for a missing key before it reads
+  any parameter, so no symbol can be confirmed without a subscription. Obtaining one means
+  creating an account, which is the project owner's to do.
+- **The precision of a real NAV figure.** The schema says `number`; how many decimals arrive is
+  a question for a live response.
+- **What registration requires.** The documented steps stop at "sign up"; whether that needs Thai
+  identification or an approval wait is not visible without an account.
+
+### What adopting it would cost
+
+Not a provider swap. The blocking constraints are the `market = 'SET'` check on `stocks`, the
+unconditional `.BK` suffix in `yahooSymbol()`, the `THB`-only currency guard, the two-decimal
+`toPriceString()`, and the assumption in `supabase/functions/market-data/index.ts` that one
+trading window describes an entire batch. Staleness is the deepest of them: `staleFromMarketState()`
+treats anything but an open exchange as stale, and a fund has no trading window at all, so every
+NAV would be flagged forever and the indicator would stop meaning anything.
+
+Separately, and independent of any API: a fund purchase is placed in baht before the unit count is
+known, which the `shares > 0` constraint on `transactions` does not allow. That is a product
+decision, not a data-source one.
+
 ## Sources
 
 - [Twelve Data pricing](https://twelvedata.com/pricing)
@@ -121,5 +200,7 @@ Revisit if any of the following becomes true:
 - [Marketstack product page](https://marketstack.com/product)
 - [The Stock Exchange of Thailand](https://www.set.or.th/en/home)
 - [`UncleEngineer/ThaiStock`](https://github.com/UncleEngineer/ThaiStock)
+- [SEC Open Data](https://secopendata.sec.or.th/) and its
+  [developer guide](https://secopendata.sec.or.th/sec-open-apis)
 - Yahoo Finance: no published API documentation exists. Everything in the table above was
   measured directly, which is itself part of the risk being accepted.
