@@ -138,9 +138,10 @@ npx supabase link --project-ref <your-project-ref>
 npx supabase db push
 ```
 
-**There is no sign-up screen.** DCAfolio is a single-owner personal app, so
-`supabase/config.toml` disables sign-up and you create your account from the Supabase dashboard
-(*Authentication → Users → Add user*, with *Auto Confirm User* ticked).
+**There is no sign-up screen**, but that alone does not stop sign-up: `supabase/config.toml`
+disables it for local development only. On the hosted project, switch off *Allow new users to
+sign up* in the dashboard and create your account there (*Authentication → Users → Add user*,
+with *Auto Confirm User* ticked). The runbook, Step 4, shows how to confirm sign-up is refused.
 
 ### Environment variables
 
@@ -150,6 +151,7 @@ npx supabase db push
 | `VITE_SUPABASE_ANON_KEY` | browser | Anon key — public by design; grants nothing on its own, because RLS decides access |
 | `VITE_MARKET_DATA_PROVIDER` | browser | Mirrors the server-side provider id so the browser knows not to resolve one itself; `yahoo` or `mock` |
 | `MARKET_DATA_PROVIDER` | Edge Function secret | Server-side provider id for Thai stocks; `mock` stands in for every source |
+| `OWNER_USER_ID` | Edge Function secret | Your user UID (comma-separate for several). Only these accounts may sync or enter a price; without it both functions refuse everyone |
 | `SEC_API_KEY` | Edge Function secret | SEC Open API subscription key, for mutual-fund NAV. Without it funds are logged as "source not configured" |
 
 **Never put a server secret in a `VITE_` variable** — anything with that prefix is compiled into

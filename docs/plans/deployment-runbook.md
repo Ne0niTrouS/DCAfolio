@@ -93,19 +93,34 @@ select count(*) from pg_policies where schemaname = 'public';  -- expect 10
 
 ## Step 4 — Create your account and configure auth
 
-V1 has **no sign-up screen**: this is a single-owner personal app, and
-`supabase/config.toml` sets `enable_signup = false`.
+DCAfolio has **no sign-up screen**: it is a single-owner personal app. **That does not stop
+sign-up on your project.** `supabase/config.toml` sets `enable_signup = false` for *local*
+development only; a hosted project allows sign-up by default, and anyone holding the public anon
+key — which is in every copy of the web bundle — can create an account through the API. Turn it
+off yourself:
 
-1. **Authentication → Users → Add user**. Use your email and a strong password, and tick
-   *Auto Confirm User*.
-2. **Authentication → Providers**: leave Email enabled, everything else disabled.
+1. **Authentication → Sign In / Providers**: switch off **Allow new users to sign up**. Leave
+   Email enabled, everything else disabled.
+2. **Authentication → Users → Add user**. Use your email and a strong password, and tick
+   *Auto Confirm User*. Copy the user's **UID**: Step 5 needs it.
+3. **Authentication → Password policy** (where your plan offers it): raise the minimum length
+   from the default 6 to at least 12, and turn on leaked-password protection if available.
 3. **Authentication → URL Configuration**:
    - Site URL: your Cloudflare Pages URL (fill this in after Step 6, then come back).
    - Additional redirect URLs: `https://<your-domain>/reset-password`
 
 Without that redirect URL the password-reset link will not return to the app.
 
-**Verify:** the user appears in the Users list with a confirmed timestamp.
+**Verify:** the user appears in the Users list with a confirmed timestamp, and sign-up is refused:
+
+```bash
+curl -X POST "https://<project-ref>.supabase.co/auth/v1/signup" \
+  -H "apikey: <anon-key>" -H "Content-Type: application/json" \
+  -d '{"email":"probe@example.com","password":"a-long-test-password"}'
+# expect an error such as "Signups not allowed for this instance"
+```
+
+If that call creates a user instead, sign-up is still on: turn it off, then delete the probe user.
 
 ---
 
@@ -115,12 +130,17 @@ Without that redirect URL the password-reset link will not return to the app.
 npx supabase functions deploy market-data --use-api
 npx supabase functions deploy manual-price --use-api
 npx supabase secrets set MARKET_DATA_PROVIDER=yahoo
+npx supabase secrets set OWNER_USER_ID=<your user UID from Step 4>
 npx supabase secrets set SEC_API_KEY=<your SEC Open API subscription key>
 ```
 
+`OWNER_USER_ID` names the only account allowed to run a sync or enter a price; several may be
+given, comma-separated. **Without it both functions refuse every caller** — the dashboard's sync
+reports a server configuration error — rather than trusting anyone who can sign in.
+
 `manual-price` lets the owner type a price in from a stock page. `SEC_API_KEY` is needed only
 once a mutual fund is held; gold needs no key. Apply the migrations (`supabase db push`) before
-deploying the functions: both read columns that `0008` and `0009` add.
+deploying the functions: they rely on `0008`–`0012`.
 
 `--use-api` builds the function on Supabase's side, so Docker is not needed locally.
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically; do not set them

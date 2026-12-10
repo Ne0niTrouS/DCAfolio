@@ -130,3 +130,16 @@ Accepted for a single-user deployment, and to revisit before any second user exi
 - Dev-only tooling (vitest's mocker, brace-expansion) carries advisories; `npm audit fix` fails
   on them with an internal npm error. Nothing from them ships in the bundle.
 
+## 9. Second V2 review (2026-12-10, Phase 24)
+
+| Finding | Severity | Fix |
+| --- | --- | --- |
+| `config.toml`'s `enable_signup = false` does not reach the hosted project, where sign-up is on by default; the runbook said otherwise. A stranger's account could record a purchase and write a manual price the owner sees, call sync, and read which assets are held. | High (until sign-up is confirmed off) | Runbook Step 4 now switches sign-up off and verifies it with a probe request. Both functions admit only `OWNER_USER_ID` and refuse everyone without it. |
+| No Content-Security-Policy; Cloudflare Pages sent no security headers at all. The session lives in localStorage. | Medium | Identical CSP from `_headers` and `web.config` (own scripts/styles only, network to Supabase only, no framing); Cloudflare also gets nosniff, DENY, referrer policy and HSTS. Checked in headless Chromium on the signed-out pages. |
+| Password policy left at the hosted default (6 characters). | Low | Runbook Step 4 raises it. Dashboard-only; cannot be set from the repository. |
+| Two simultaneous syncs both passed the cooldown. A killed run left its log row `running` for ever. | Low | Partial unique index allows one running sync (migration `0012`); runs stuck over ten minutes are closed as failed. |
+
+Still accepted for a single-owner deployment: shared price and sync-log tables readable by any
+signed-in account (now only the owner can create content in them, and sign-up is off), typed
+prices carry no author, and dev-only tooling advisories.
+

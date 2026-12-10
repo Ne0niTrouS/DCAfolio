@@ -44,6 +44,7 @@ npm run build     # when the phase touched apps/web
 | 21 | V2 — Dividends Menu | ✅ Complete (migration not yet deployed) |
 | 22 | V2 — Dashboard (allocation by class, value over time, sync log) | ✅ Complete (browser-unverified; not deployed) |
 | 23 | V2 — Review fixes (paging, Bangkok dates, price range, sync auth, dependencies) | ✅ Complete (not deployed) |
+| 24 | V2 — Hardening (owner allowlist, CSP and headers, sign-up off, one sync at a time) | ✅ Complete (not deployed) |
 
 ---
 
@@ -1146,4 +1147,20 @@ deploying. Each fix was written test-first.
 · `npm audit --omit=dev` 0.
 **Not verified**: not deployed. Deploy as for Phases 19–22 — `supabase db push` now also applies
 `0011`, and both functions must be redeployed.
+
+## PHASE 24 — Hardening
+
+From the second review (`docs/specs/security-review.md` §9).
+
+- **24.1** `OWNER_USER_ID` allowlist in `market-data` and `manual-price`, failing closed
+  (`_shared/owner.ts`). **Tests**: `owner.test.ts`.
+- **24.2** CSP and security headers: `apps/web/public/_headers` (new) and `web.config`.
+  **Tests**: `security-headers.test.ts`; the built app served under the policy in headless
+  Chromium showed no violation on the signed-out pages.
+- **24.3** Runbook: switch sign-up off and verify it, password policy, `OWNER_USER_ID`.
+- **24.4** Migration `0012_one_running_sync.sql` and reclaiming runs stuck over ten minutes.
+  **Tests**: `sync-lock.test.ts`.
+
+**Not verified**: not deployed; the signed-in pages have not been loaded under the CSP; whether
+sign-up is currently on in the live project is for the owner to check (runbook Step 4).
 
