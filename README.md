@@ -38,8 +38,8 @@ profit/loss, return %, and the purchase history for one stock.
 **Stocks** — the shared list of Thai SET symbols, searchable and paged. Read-only: a symbol
 arrives by migration, so the repository stays the definition of what production holds.
 
-**Export** — CSV and XLSX, for one stock or all, by month, by year, or all time. XLSX carries a
-Transactions sheet and a Summary sheet.
+**Export** — CSV and XLSX, for one asset or all, by month, by year, or all time. XLSX carries
+Transactions, Dividends and Summary sheets.
 
 **Thai and English** — one selector, on the login card and in the navbar. It shows the language
 you are in, not a generic caption. Thai is the default: login always opens in Thai and so does
@@ -288,8 +288,10 @@ CSV columns: `Date, Stock, Invested Amount, Shares, Price / Share`. The file sta
 byte-order mark so Thai company names open correctly in Excel, and values are raw numbers so the
 file re-imports cleanly.
 
-XLSX has two sheets — *Transactions* (the same columns) and *Summary* (total invested, total
-shares, average cost, transaction count) — with money written as numbers, not text.
+XLSX has three sheets — *Transactions* (the same columns), *Dividends* (for the same asset and
+period, by pay date) and *Summary* (total invested; total quantity and average cost only when the
+export covers one asset; transaction count; dividend income) — with money written as numbers, not
+text.
 
 Exports are built from the RLS-filtered query, so they can only ever contain your own data.
 

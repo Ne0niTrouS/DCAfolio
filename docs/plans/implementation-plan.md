@@ -42,7 +42,7 @@ npm run build     # when the phase touched apps/web
 | 19 | V2 — Price Foundation (price date, no duplicates, sync log) | ✅ Complete (migration and function not yet deployed) |
 | 20 | V2 — Assets & Adapters (funds via SEC, gold via HSH, manual price) | ✅ Complete (not deployed; SEC adapter unverified without a key) |
 | 21 | V2 — Dividends Menu | ✅ Complete (migration not yet deployed) |
-| 22 | V2 — Dashboard (allocation by class, value over time, sync log) | ⏳ Planned |
+| 22 | V2 — Dashboard (allocation by class, value over time, sync log) | ✅ Complete (browser-unverified; not deployed) |
 
 ---
 
@@ -1098,7 +1098,30 @@ export — the export is still purchases only.
 
 ## PHASE 22 — Dashboard
 
-Overview (value, invested, unrealised P/L, dividend income, total return %); allocation by asset
-class; value over time for 1M/3M/6M/1Y/All computed from transactions and price history;
-per-asset performance table with last price date; sync log panel.
+### Task 22.1 — Calculation
+- `allocationByClass`, `valueSeries` (`packages/calculation/src/analytics.ts`) and
+  `rangeStartDate` (`packages/shared`), all test-first. Coverage stays at 100% of statements.
+
+### Task 22.2 — Overview and allocation
+- Overview card: value · invested · unrealised P/L with return % · dividend income · total return
+  with %. `ClassAllocationPanel` beside the holdings ring.
+
+### Task 22.3 — Value over time
+- `usePriceHistory`, `toHoldingHistories`, `ValueChart`, `PortfolioValuePanel` with 1M/3M/6M/1Y/All;
+  replaces `InvestedPanel`, which is removed with its phrases.
+
+### Task 22.4 — Performance table and sync history
+- `AssetPerformanceTable` (quantity in its unit, average cost, price at class precision, value,
+  P/L, return, price date with stale/missing marking); `SyncLogPanel` over the last five
+  `price_sync_logs` rows. Summary card loses its total-quantity row.
+
+### Task 22.5 — Export
+- XLSX gains a Dividends sheet and Dividend Income; Summary leaves quantity and average cost blank
+  across several assets.
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 667 tests across 64 files ✅ ·
+build ✅.
+**Not verified**: the dashboard has not been looked at in a browser signed in (the same limit as
+Phases 13–14), and nothing from Phases 19–22 is deployed. Value history only exists from the
+first sync after `0008` is applied.
 

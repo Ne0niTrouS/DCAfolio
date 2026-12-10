@@ -253,8 +253,10 @@ Exports exist so the owner's data is never trapped in the app.
 - Formats: **CSV** and **XLSX**.
 - Scopes: individual stock · monthly · yearly · all stocks / all time.
 - CSV columns: Date, Stock, Invested Amount, Shares, Price / Share.
-- XLSX: sheet 1 *Transactions* (same columns), sheet 2 *Summary* (total invested, total shares,
-  average cost, transaction count).
+- XLSX: sheet 1 *Transactions* (same columns), sheet 2 *Dividends* (date, asset, net amount,
+  note — same asset and period, by pay date), sheet 3 *Summary* (total invested, total quantity and average cost when the export covers one
+  asset — left blank across several, since shares, units and baht-weight do not add up —
+  transaction count, dividend income).
 - Every export is restricted to the authenticated user's own data.
 
 ## 11. Mobile Direction

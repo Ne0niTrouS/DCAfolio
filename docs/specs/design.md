@@ -398,6 +398,12 @@ force-normalised to sum to exactly 100; the displayed values are honest rounded 
 
 ## 6. Dashboard
 
+*V2 (Phase 22) layout, top to bottom*: overview card (portfolio value · total invested ·
+unrealised P/L with return % · dividend income · total return with % ) · market strip · holdings
+ring beside allocation by asset class · portfolio value over time (1M/3M/6M/1Y/All) · asset
+performance table · recent transactions beside the summary counts and the sync history. §16.6
+describes the value series. The subsections below are the V1 design where V2 did not change it.
+
 The most important screen. It must answer three questions at a glance: *how much have I
 invested*, *what is it worth now*, *am I up or down*.
 
@@ -712,7 +718,10 @@ The `xlsx` (SheetJS) package originally named here was rejected: its npm build i
 `write-excel-file` is maintained, browser-first and write-only, which is all this feature needs.
 
 - *Sheet 1 — Transactions*: Date, Stock, Invested Amount, Shares, Price / Share.
-- *Sheet 2 — Summary*: Total Invested, Total Shares, Average Cost, Transaction Count.
+- *Sheet 2 — Dividends* (V2): Date, Asset, Net Amount, Note — the same asset and period, by pay
+  date.
+- *Sheet 3 — Summary*: Total Invested, Total Quantity, Average Cost, Transaction Count, Dividend
+  Income. Total Quantity and Average Cost are blank when the export spans more than one asset.
 
 Money and share counts are written as numbers, not strings, so the workbook is usable for
 arithmetic the moment it opens.
@@ -1036,4 +1045,16 @@ Not stored. The value on any past day is the quantity held on that day × the la
 on or before it, computed from `transactions` and `market_prices`. History therefore begins on the
 first synced day for each asset; earlier days can be filled by manual price entry. A stored
 snapshot would go wrong the moment a past transaction is edited.
+
+Implemented as `valueSeries` in `packages/calculation` (Phase 22): one point per day any held
+asset has a recorded price, on or after the first purchase; a holding's last known price stands
+until a newer one exists; and a day on which something held had never been priced has **no**
+value rather than a partial sum, which would read as a fall that never happened. The chart spaces
+points by date and breaks the value line at such days, saying why. Until two valued days exist
+it shows what was invested instead. Where one day has prices from two sources, the one captured
+last stands, as in `latest_market_prices`.
+
+`allocationByClass` splits the value of priced positions across classes; a class with nothing
+priced is listed with no value, after every class that has one. The summary card no longer shows
+a total quantity, which since V2 would add shares, fund units and baht-weight together.
 
