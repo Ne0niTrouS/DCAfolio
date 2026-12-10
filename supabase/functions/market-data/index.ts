@@ -28,6 +28,8 @@ import {
   type MarketState,
   type Quote,
 } from '../_shared/yahoo.ts';
+import { bearerToken } from '../_shared/http.ts';
+import { fetchAll } from '../_shared/paging.ts';
 import { resolveServiceKey } from '../_shared/service-key.ts';
 import {
   bangkokDate,
@@ -301,32 +303,34 @@ async function handle(request: Request): Promise<Response> {
 
   const supabase = createClient(supabaseUrl, service.key);
 
-  // Only refresh stocks somebody actually holds — an unheld symbol costs a
-  // request and produces a price nothing on the dashboard reads.
-  const { data: held, error: heldError } = await supabase
-    .from('transactions')
-    .select('stock_id, stocks ( id, symbol, asset_class, provider_symbol )');
+  // The gateway accepts any valid project JWT, and the anon key is one — it is
+  // in every copy of the web bundle. Only a signed-in user may make this
+  // function reach the price sources, spend the SEC quota and write the log.
+  const token = bearerToken(request.headers.get('Authorization'));
+  const { data: auth } = token
+    ? await supabase.auth.getUser(token)
+    : { data: { user: null } };
+  if (!auth.user) return json({ error: 'error.sessionExpired' }, 401);
 
-  if (heldError) {
-    // The raw Postgres message goes to the function log, not to the browser: it
-    // names tables and roles, and the reader can do nothing with it anyway.
-    console.error(`Reading held stocks failed (key from ${service.source}):`, heldError);
-    // The variable the key came from, never the key. Which of the two key
-    // generations is in play is the difference between a permissions problem
-    // and a rejected credential, and the two read identically from outside.
-    return json(
-      {
-        error: 'error.databaseUnavailable',
-        stage: 'read-transactions',
-        keySource: service.source,
-        // The Postgres code, never its message: `42501` says a GRANT is
-        // missing and `PGRST200` says the query is wrong, and the two are
-        // indistinguishable from the sentence a reader is shown. The message
-        // itself names tables and roles and stays in the function log.
-        code: heldError.code,
-      },
-      500,
+  // Only refresh stocks somebody actually holds — an unheld symbol costs a
+  // request and produces a price nothing on the dashboard reads. Paged, since
+  // one request stops at 1,000 rows and would silently skip later holdings.
+  let held: unknown[];
+  try {
+    held = await fetchAll((from, to) =>
+      supabase
+        .from('transactions')
+        .select('stock_id, stocks ( id, symbol, asset_class, provider_symbol )')
+        .order('id', { ascending: true })
+        .range(from, to),
     );
+  } catch (heldError) {
+    // Everything that says why goes to the function log — which key variable
+    // was used and the Postgres error, which tells a missing GRANT from a
+    // rejected key. The reply names only the stage: it reaches the browser,
+    // and table, role and variable names are no business of a caller.
+    console.error(`Reading held stocks failed (key from ${service.source}):`, heldError);
+    return json({ error: 'error.databaseUnavailable', stage: 'read-transactions' }, 500);
   }
 
   type HeldRow = {
@@ -336,7 +340,7 @@ async function handle(request: Request): Promise<Response> {
   // Without generated schema types supabase-js infers an embedded table as a
   // list; a many-to-one embed like this one arrives as a single object.
   const assets = new Map<string, HeldAsset>();
-  for (const row of (held ?? []) as unknown as HeldRow[]) {
+  for (const row of held as HeldRow[]) {
     const stock = row.stocks;
     if (stock && !assets.has(stock.symbol)) {
       assets.set(stock.symbol, {

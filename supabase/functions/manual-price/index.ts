@@ -11,6 +11,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
+import { bearerToken } from '../_shared/http.ts';
 import { MANUAL_PROVIDER_ID, validateManualPrice } from '../_shared/manual-price.ts';
 import { bangkokDate } from '../_shared/prices.ts';
 import { resolveServiceKey } from '../_shared/service-key.ts';
@@ -33,7 +34,8 @@ async function handle(request: Request): Promise<Response> {
 
   if (request.method !== 'POST') return json({ error: 'error.generic' }, 405);
 
-  const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+  const token = bearerToken(request.headers.get('Authorization'));
+  if (!token) return json({ error: 'error.sessionExpired' }, 401);
   const supabase = createClient(supabaseUrl, service.key);
 
   const { data: auth, error: authError } = await supabase.auth.getUser(token);
