@@ -104,7 +104,11 @@ off yourself:
 2. **Authentication → Users → Add user**. Use your email and a strong password, and tick
    *Auto Confirm User*. Copy the user's **UID**: Step 5 needs it.
 3. **Authentication → Password policy** (where your plan offers it): raise the minimum length
-   from the default 6 to at least 12, and turn on leaked-password protection if available.
+   from the default 6 to at least 12 — the app's reset form asks for 12 — and turn on
+   leaked-password protection if available.
+4. **Authentication → Sign In / Providers → Email**: turn on **Secure password change**. A
+   signed-in session alone then cannot change the password; the app already allows it only from
+   a reset-email link, and this makes the server insist too.
 3. **Authentication → URL Configuration**:
    - Site URL: your Cloudflare Pages URL (fill this in after Step 6, then come back).
    - Additional redirect URLs: `https://<your-domain>/reset-password`

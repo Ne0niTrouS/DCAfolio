@@ -156,3 +156,13 @@ the runbook, Step 4). Remaining findings, all low, fixed:
 
 Still accepted: typed prices carry no author; dev-only tooling advisories.
 
+## 11. Fourth V2 review (2026-12-10, Phase 26)
+
+| Finding | Severity | Fix |
+| --- | --- | --- |
+| `/reset-password` changed the password for any signed-in session, without the current password or a reset link. Whoever had the session — an unlocked device left signed in — could take the account. | Low–medium | The form appears, and `updatePassword` works, only in a recovery session: after a reset-email link (its `type=recovery` hash, or Supabase's `PASSWORD_RECOVERY` event) and until the new password is saved or the user signs out. Server side, the runbook turns on *Secure password change*; `config.toml` sets it locally. |
+| The reset form accepted 8 characters while the runbook sets a 12-character policy, so 8–11 passed the form and failed at the server. | Low | The form asks for 12. |
+
+No other finding. Optional hardening outside V2 scope, for the owner to decide: TOTP two-factor
+(supported by Supabase on the free tier) and session time-boxing (a paid Supabase feature).
+

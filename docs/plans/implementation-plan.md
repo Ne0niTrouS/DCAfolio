@@ -46,6 +46,7 @@ npm run build     # when the phase touched apps/web
 | 23 | V2 — Review fixes (paging, Bangkok dates, price range, sync auth, dependencies) | ✅ Complete (not deployed) |
 | 24 | V2 — Hardening (owner allowlist, CSP and headers, sign-up off, one sync at a time) | ✅ Complete (not deployed) |
 | 25 | V2 — Exact grants, cache on sign-out, pinned function imports | ✅ Complete (not deployed) |
+| 26 | V2 — Password change only from a reset link; 12-character minimum | ✅ Complete (not deployed) |
 
 ---
 
@@ -1179,4 +1180,19 @@ From the third review (`docs/specs/security-review.md` §10), each test-first.
 **Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 733 tests across 73 files ✅ · build ✅
 · `npm audit --omit=dev` 0.
 **Not verified**: not deployed; `supabase db push` now applies `0008`–`0013`.
+
+## PHASE 26 — Password Changes
+
+From the fourth review (`docs/specs/security-review.md` §11), test-first.
+
+- **26.1** `passwordRecovery` in the auth context, set by the reset-email link
+  (`features/auth/recovery.ts`, read before supabase-js clears the hash) or the
+  `PASSWORD_RECOVERY` event, cleared on save or sign-out; the reset page shows its form only then
+  and `updatePassword` refuses otherwise. **Tests**: `recovery.test.ts`, `AuthProvider.test.tsx`,
+  `ForgotPasswordPage.test.tsx`.
+- **26.2** Reset form minimum 12 characters.
+- **26.3** `secure_password_change = true` in `config.toml`; runbook Step 4 turns it on in the
+  hosted dashboard.
+
+**Not verified**: the reset-email round trip against the live project (it needs a real email).
 
