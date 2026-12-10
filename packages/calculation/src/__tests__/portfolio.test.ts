@@ -241,3 +241,93 @@ describe('computePortfolio', () => {
     expect(portfolio.positions[0]!.allocationPercent).toBeNull();
   });
 });
+
+describe('dividends', () => {
+  const PTT: PositionInput = {
+    stockId: 'stock-ptt',
+    symbol: 'PTT',
+    nameTh: 'บริษัท ปตท. จำกัด (มหาชน)',
+    assetClass: 'thai_stock',
+    unit: 'share',
+    transactions: [{ purchaseDate: '2026-08-09', investedAmount: '20000', shares: '600' }],
+    price: priced('35.00'),
+  };
+
+  it('counts no dividend income when none is recorded', () => {
+    const position = computePosition(PTT);
+
+    expect(position.dividendIncome).toBe('0.00');
+    expect(position.totalReturn).toBe('1000.00');
+    expect(position.totalReturnPercent).toBe(5);
+  });
+
+  it('adds dividends to the return without touching cost or quantity', () => {
+    const position = computePosition({
+      ...PTT,
+      dividends: [
+        { payDate: '2026-09-10', amount: '540.00' },
+        { payDate: '2027-03-10', amount: '660.50' },
+      ],
+    });
+
+    expect(position.dividendIncome).toBe('1200.50');
+    expect(position.totalInvested).toBe('20000.00');
+    expect(position.totalShares).toBe('600');
+    expect(position.averageCost).toBe('33.33');
+    expect(position.profitLoss).toBe('1000.00');
+    expect(position.totalReturn).toBe('2200.50');
+    expect(position.totalReturnPercent).toBe(11);
+  });
+
+  it('turns a price loss into a smaller total loss', () => {
+    const position = computePosition({
+      ...PTT,
+      price: priced('30.00'),
+      dividends: [{ payDate: '2026-09-10', amount: '500' }],
+    });
+
+    expect(position.profitLoss).toBe('-2000.00');
+    expect(position.totalReturn).toBe('-1500.00');
+    expect(position.totalReturnPercent).toBe(-7.5);
+  });
+
+  it('still reports dividends received when there is no price, but no total return', () => {
+    const position = computePosition({
+      ...PTT,
+      price: null,
+      dividends: [{ payDate: '2026-09-10', amount: '540' }],
+    });
+
+    expect(position.dividendIncome).toBe('540.00');
+    expect(position.totalReturn).toBeNull();
+    expect(position.totalReturnPercent).toBeNull();
+  });
+
+  it('rejects an invalid dividend amount instead of producing NaN', () => {
+    expect(() =>
+      computePosition({ ...PTT, dividends: [{ payDate: '2026-09-10', amount: 'abc' }] }),
+    ).toThrow(/dividend/);
+  });
+
+  it('sums dividends across the portfolio and measures total return against priced cost', () => {
+    const portfolio = computePortfolio([
+      { ...PTT, dividends: [{ payDate: '2026-09-10', amount: '1000' }] },
+      { ...CPALL, price: null, dividends: [{ payDate: '2026-09-10', amount: '300' }] },
+    ]);
+
+    // All cash received counts as dividend income…
+    expect(portfolio.dividendIncome).toBe('1300.00');
+    // …but the return only covers what could be valued: PTT's 1,000 gain
+    // plus PTT's 1,000 of dividends, against PTT's 20,000 cost.
+    expect(portfolio.totalReturn).toBe('2000.00');
+    expect(portfolio.totalReturnPercent).toBe(10);
+  });
+
+  it('has no total return when nothing is priced', () => {
+    const portfolio = computePortfolio([{ ...PTT, price: null }]);
+
+    expect(portfolio.dividendIncome).toBe('0.00');
+    expect(portfolio.totalReturn).toBeNull();
+    expect(portfolio.totalReturnPercent).toBeNull();
+  });
+});
