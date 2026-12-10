@@ -141,12 +141,12 @@ describe('transaction constraints', () => {
 });
 
 describe('stock master constraints', () => {
-  it('keeps V1 restricted to the Thai SET market', async () => {
+  it('accepts only the markets in scope — no US listings', async () => {
     await expect(
       db.query(
         `insert into public.stocks (symbol, name_th, market) values ('AAPL', 'Apple', 'NASDAQ')`,
       ),
-    ).rejects.toThrow(/stocks_market_set_only/);
+    ).rejects.toThrow(/stocks_market_known|stocks_class_consistent/);
   });
 
   it('rejects a lowercase symbol', async () => {

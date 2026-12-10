@@ -60,6 +60,7 @@ export const MIGRATIONS = [
   '0006_service_role_grants.sql',
   '0007_drop_stock_admin_grants.sql',
   '0008_price_history.sql',
+  '0009_asset_classes.sql',
 ];
 
 export function migrationPath(migration: string): string {
