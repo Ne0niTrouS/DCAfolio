@@ -986,8 +986,12 @@ that day's row instead of adding one, and a failed sync **adds nothing** — the
 already there and is judged stale by its date. The view picks the latest `price_date`, then the
 latest `captured_at`.
 
-Sanity checks before a row is written: positive, finite, THB, and within a per-class band of the
-previous price (a gold price that moves 50% overnight is a parse error, not a market).
+Sanity checks before a row is written: positive, finite, THB, inside an absolute range for its
+class (`priceInRange`: 0.01–50,000 a share, 0.1–10,000 a fund unit, 10,000–1,000,000 a
+baht-weight of gold — wide enough not to judge the market, narrow enough to catch a wrong unit,
+and applied to the first price too), and within a per-class band of the previous price (a gold
+price that moves 50% overnight is a parse error, not a market). Typed prices skip the band but
+not the range.
 
 `price_sync_logs` records every run: provider, started/completed, status, total, succeeded,
 failed, error. Written by the Edge Function only; readable by the signed-in user.

@@ -43,6 +43,7 @@ npm run build     # when the phase touched apps/web
 | 20 | V2 — Assets & Adapters (funds via SEC, gold via HSH, manual price) | ✅ Complete (not deployed; SEC adapter unverified without a key) |
 | 21 | V2 — Dividends Menu | ✅ Complete (migration not yet deployed) |
 | 22 | V2 — Dashboard (allocation by class, value over time, sync log) | ✅ Complete (browser-unverified; not deployed) |
+| 23 | V2 — Review fixes (paging, Bangkok dates, price range, sync auth, dependencies) | ✅ Complete (not deployed) |
 
 ---
 
@@ -1124,4 +1125,25 @@ build ✅.
 **Not verified**: the dashboard has not been looked at in a browser signed in (the same limit as
 Phases 13–14), and nothing from Phases 19–22 is deployed. Value history only exists from the
 first sync after `0008` is applied.
+
+## PHASE 23 — Review Fixes
+
+A review of the V2 changes (`docs/specs/security-review.md` §8) found five things to fix before
+deploying. Each fix was written test-first.
+
+- **23.1** `react-router` 7.18.2 → 7.18.7 (production `npm audit` 0).
+- **23.2** Migration `0011_bangkok_dates.sql`: `public.bangkok_date()`; both "not in the future"
+  constraints use it. **Tests**: `bangkok-dates.test.ts`.
+- **23.3** Paging past 1,000 rows: `apps/web/src/lib/fetch-all.ts` for transactions, the asset
+  register, dividends and price history; `_shared/paging.ts` for the holdings read in
+  `market-data`. **Tests**: `fetch-all.test.ts`, `paging.test.ts`, `data-access.test.ts`.
+- **23.4** `market-data` requires a signed-in caller and no longer returns key or error-code
+  details; `bearerToken` shared with `manual-price`. **Tests**: `http.test.ts`.
+- **23.5** `priceInRange` per asset class, applied before the change band in sync and to typed
+  prices. **Tests**: `prices.test.ts`.
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 702 tests across 68 files ✅ · build ✅
+· `npm audit --omit=dev` 0.
+**Not verified**: not deployed. Deploy as for Phases 19–22 — `supabase db push` now also applies
+`0011`, and both functions must be redeployed.
 
