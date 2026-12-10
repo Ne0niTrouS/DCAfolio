@@ -50,6 +50,32 @@ describe('asset classes', () => {
     ]);
   });
 
+  it.each([
+    ['SCBS&P500A', 'M0643_2555:SCBS&P500A', 'กองทุนเปิดไทยพาณิชย์หุ้นยูเอส ชนิดสะสมมูลค่า'],
+    [
+      'SCBNDQ(A)',
+      'M0311_2564:SCBNDQ(A)',
+      'กองทุนเปิดไทยพาณิชย์ หุ้นยูเอส เอ็นดีคิว ชนิดสะสมมูลค่า',
+    ],
+  ])(
+    'registers %s as a fund priced from its SEC project and class',
+    async (symbol, providerSymbol, nameTh) => {
+      const result = await db.query(
+        `select market, asset_class, unit, provider_symbol, name_th from public.stocks where symbol = $1`,
+        [symbol],
+      );
+      expect(result.rows).toEqual([
+        {
+          market: 'FUND',
+          asset_class: 'mutual_fund',
+          unit: 'unit',
+          provider_symbol: providerSymbol,
+          name_th: nameTh,
+        },
+      ]);
+    },
+  );
+
   it('accepts a mutual fund held in units', async () => {
     await db.query(
       `insert into public.stocks (symbol, name_th, market, asset_class, unit, provider_symbol)
