@@ -9,6 +9,7 @@ import { phrase } from '@/test/i18n-harness';
 const state = vi.hoisted(() => ({
   transactions: [] as unknown[],
   prices: [] as unknown[],
+  dividends: [] as unknown[],
 }));
 
 vi.mock('@/lib/supabase', () => ({
@@ -23,7 +24,9 @@ vi.mock('@/lib/supabase', () => ({
                   ? state.transactions
                   : table === 'latest_market_prices'
                     ? state.prices
-                    : [],
+                    : table === 'dividends'
+                      ? state.dividends
+                      : [],
               error: null,
             }),
           ),
@@ -94,6 +97,7 @@ function render(symbol: string) {
 const TODAY = bangkokDate(new Date())!;
 
 beforeEach(() => {
+  state.dividends = [];
   state.transactions = [
     transactionRow('t1', '39250.00', '625', '2026-06-09'),
     transactionRow('t2', '39250.00', '625', '2026-07-09'),
@@ -148,6 +152,31 @@ describe('StockDetailPage', () => {
         }),
       ),
     ).toBeInTheDocument();
+  });
+
+  it('adds the dividends received to the return', async () => {
+    // Cost 78,500, worth 81,562.50: a 3,062.50 gain, plus 1,437.50 of
+    // dividends, is a 4,500.00 total return — 5.73% of cost.
+    state.dividends = [
+      {
+        id: 'd1',
+        user_id: 'user-1',
+        stock_id: 'stock-cpall',
+        pay_date: '2026-09-10',
+        amount: '1437.50',
+        note: null,
+        created_at: '2026-09-10T10:00:00.000Z',
+        updated_at: '2026-09-10T10:00:00.000Z',
+        stocks: STOCK_ROW,
+      },
+    ];
+    render('CPALL');
+
+    expect(await screen.findByText(phrase('stock.dividendIncome'))).toBeInTheDocument();
+    expect(screen.getByText('฿1,437.50')).toBeInTheDocument();
+    expect(screen.getByText(phrase('stock.totalReturn'))).toBeInTheDocument();
+    expect(screen.getByText('+฿4,500.00', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('+5.73%', { exact: false })).toBeInTheDocument();
   });
 
   it('counts a fund in units and shows its NAV to four decimals', async () => {

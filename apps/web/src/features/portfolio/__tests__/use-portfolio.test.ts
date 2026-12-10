@@ -1,4 +1,9 @@
-import type { MarketPrice, Stock, TransactionWithStock } from '@dcafolio/shared';
+import type {
+  DividendWithStock,
+  MarketPrice,
+  Stock,
+  TransactionWithStock,
+} from '@dcafolio/shared';
 import { describe, expect, it } from 'vitest';
 
 import { toPositionInputs } from '../use-portfolio';
@@ -95,6 +100,32 @@ describe('toPositionInputs', () => {
     const inputs = toPositionInputs([transaction('t1', PTT, '20000', '600')], [FRESH_PRICE]);
 
     expect(inputs[0]!.price).toBeNull();
+  });
+
+  it('attaches each dividend to the position it was paid on', () => {
+    const dividend = (id: string, stock: Stock, amount: string): DividendWithStock => ({
+      id,
+      userId: 'user-1',
+      stockId: stock.id,
+      payDate: '2026-09-10',
+      amount,
+      note: null,
+      createdAt: '2026-09-10T10:00:00.000Z',
+      updatedAt: '2026-09-10T10:00:00.000Z',
+      stock,
+    });
+
+    const inputs = toPositionInputs(
+      [transaction('t1', CPALL, '12500', '200'), transaction('t2', PTT, '20000', '600')],
+      [],
+      [dividend('d1', PTT, '540.00'), dividend('d2', PTT, '660.50')],
+    );
+
+    expect(inputs.find((input) => input.symbol === 'PTT')!.dividends).toEqual([
+      { payDate: '2026-09-10', amount: '540.00' },
+      { payDate: '2026-09-10', amount: '660.50' },
+    ]);
+    expect(inputs.find((input) => input.symbol === 'CPALL')!.dividends).toEqual([]);
   });
 
   it('produces nothing for an empty transaction list', () => {

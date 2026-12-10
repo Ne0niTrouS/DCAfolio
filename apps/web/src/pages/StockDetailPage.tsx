@@ -62,6 +62,8 @@ export function StockDetailPage() {
     );
   }
 
+  const hasDividends = Number(position.dividendIncome) > 0;
+
   const purchases = transactions.filter(
     (transaction) => transaction.stockId === position.stockId,
   );
@@ -102,6 +104,24 @@ export function StockDetailPage() {
         <Figure label={t('stock.return')}>
           <SignedPercent value={position.returnPercent} />
         </Figure>
+        {/* Only once a dividend exists: before that, total return is the
+            profit/loss above under another name, and printing one number
+            twice makes the page look like it holds two facts. */}
+        {hasDividends ? (
+          <>
+            <Figure label={t('stock.dividendIncome')}>
+              <span className="tnum text-ink">{formatMoney(position.dividendIncome)}</span>
+            </Figure>
+            <Figure label={t('stock.totalReturn')}>
+              <span className="flex flex-col">
+                <SignedMoney value={position.totalReturn} />
+                <span className="text-sm">
+                  <SignedPercent value={position.totalReturnPercent} />
+                </span>
+              </span>
+            </Figure>
+          </>
+        ) : null}
         <Figure label={t('stock.allocation')}>
           <span className="tnum text-ink">
             {position.allocationPercent === null

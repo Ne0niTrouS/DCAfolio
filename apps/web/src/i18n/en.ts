@@ -12,6 +12,7 @@ export const en = {
   'common.appSubtitle': 'Personal Stock Tracker',
   'common.dashboard': 'Dashboard',
   'common.history': 'History',
+  'common.dividends': 'Dividends',
   'common.export': 'Export',
   'common.stocks': 'Assets',
   'common.addPurchase': 'Add Purchase',
@@ -30,6 +31,35 @@ export const en = {
   'common.notFoundBody': 'That page does not exist.',
   'common.language': 'Language',
   'common.account': 'Account',
+
+  // --- dividends ------------------------------------------------------
+  'dividend.title': 'Dividends',
+  'dividend.description':
+    'Dividends received, recorded apart from purchases. They count as income and never change cost.',
+  'dividend.add': 'Record dividend',
+  'dividend.addTitle': 'Record a dividend',
+  'dividend.editTitle': 'Edit dividend',
+  'dividend.deleteTitle': 'Delete this dividend?',
+  'dividend.deleteWarning': 'Dividend income will be recalculated without it.',
+  'dividend.payDate': 'Pay Date',
+  'dividend.asset': 'Asset',
+  'dividend.amount': 'Net Amount Received (฿)',
+  'dividend.amountHint': 'After withholding tax: what actually reached your account.',
+  'dividend.note': 'Note (optional)',
+  'dividend.total': 'Total dividends received',
+  'dividend.count': '{count} payments',
+  'dividend.emptyTitle': 'No dividends recorded yet',
+  'dividend.emptyBody': 'When a dividend reaches your account, record it here.',
+  'dividend.noHoldings':
+    'Record a purchase first: a dividend is recorded against something you hold.',
+  'dividend.loadError': 'Could not load your dividends.',
+  'dividend.payDateRequired': 'Choose the date the dividend was paid.',
+  'dividend.payDateFuture': 'The pay date cannot be in the future.',
+  'dividend.amountRequired': 'Enter the amount received.',
+  'dividend.amountPositive': 'The amount must be greater than 0.',
+  'dividend.noteTooLong': 'Keep the note to 200 characters.',
+  'stock.dividendIncome': 'Dividends Received',
+  'stock.totalReturn': 'Total Return',
 
   // --- manual price ---------------------------------------------------
   'manualPrice.open': 'Enter a price manually',

@@ -5,6 +5,7 @@ export const queryKeys = {
   stocks: ['stocks'] as const,
   transactions: ['transactions'] as const,
   transactionList: (filters: unknown) => ['transactions', 'list', filters] as const,
+  dividends: ['dividends'] as const,
   marketPrices: ['market-prices'] as const,
   marketStatus: ['market-status'] as const,
 } as const;
