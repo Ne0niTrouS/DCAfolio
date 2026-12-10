@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { mapLatestPrice, resolvePriceStatus } from '../use-latest-prices';
+import { mapLatestPrice, resolvePriceStatus, type LatestPriceRow } from '../use-latest-prices';
 
 const NOW = new Date('2026-08-20T10:00:00.000Z');
 
@@ -23,6 +23,12 @@ describe('resolvePriceStatus', () => {
     expect(resolvePriceStatus('2026-08-17', false, NOW)).toBe('stale');
   });
 
+  it("lets a fund's NAV trail a day further, since it is published a day late", () => {
+    expect(resolvePriceStatus('2026-08-18', false, NOW, 'mutual_fund')).toBe('fresh');
+    expect(resolvePriceStatus('2026-08-17', false, NOW, 'mutual_fund')).toBe('stale');
+    expect(resolvePriceStatus('2026-08-18', false, NOW, 'gold')).toBe('stale');
+  });
+
   it('never upgrades a flagged price back to fresh', () => {
     expect(resolvePriceStatus('2026-08-20', true, NOW)).toBe('stale');
   });
@@ -33,7 +39,7 @@ describe('resolvePriceStatus', () => {
 });
 
 describe('mapLatestPrice', () => {
-  const row = {
+  const row: LatestPriceRow = {
     stock_id: 'stock-cpall',
     symbol: 'CPALL',
     price: '65.2500',
@@ -41,6 +47,7 @@ describe('mapLatestPrice', () => {
     captured_at: '2026-08-20T09:50:00.000Z',
     price_date: '2026-08-20',
     is_stale: false,
+    asset_class: 'thai_stock',
   };
 
   it('keeps the price as a decimal string and carries its date', () => {
@@ -53,6 +60,15 @@ describe('mapLatestPrice', () => {
       priceDate: '2026-08-20',
       status: 'fresh',
     });
+  });
+
+  it('judges a fund by its own lag', () => {
+    const fund: LatestPriceRow = {
+      ...row,
+      price_date: '2026-08-18',
+      asset_class: 'mutual_fund',
+    };
+    expect(mapLatestPrice(fund, NOW).status).toBe('fresh');
   });
 
   it('normalises a numeric response', () => {

@@ -59,3 +59,23 @@ on conflict (symbol) do nothing;
 --   values ('SCBS&P500A', '<name from the SEC profile>', 'FUND', 'mutual_fund', 'unit',
 --           '<proj_id>:<fund_class_name>')
 --   on conflict (symbol) do nothing;
+
+-- The latest-price view carries each asset's class, because how old a price
+-- may be depends on it: a fund's NAV is published a business day after the
+-- date it describes, so it may trail one day further than a stock's close.
+create or replace view public.latest_market_prices
+with (security_invoker = true)
+as
+select distinct on (mp.stock_id)
+  mp.stock_id,
+  s.symbol,
+  mp.price,
+  mp.provider,
+  mp.captured_at,
+  mp.is_stale,
+  mp.price_date,
+  mp.currency,
+  s.asset_class
+from public.market_prices mp
+join public.stocks s on s.id = mp.stock_id
+order by mp.stock_id, mp.price_date desc, mp.captured_at desc;

@@ -95,3 +95,31 @@ describe('asset classes', () => {
     expect(result.rows[0]!.scale).toBe(4);
   });
 });
+
+describe('latest prices know their asset class', () => {
+  let db: TestDb;
+
+  beforeAll(async () => {
+    db = await createTestDb();
+  });
+
+  afterAll(async () => {
+    await db.close();
+  });
+
+  it('serves the class beside each price, so staleness can be judged per class', async () => {
+    const gold = await db.query<{ id: string }>(
+      `select id from public.stocks where symbol = 'GOLD965'`,
+    );
+    await db.query(
+      `insert into public.market_prices (stock_id, price, provider, price_date)
+       values ($1, 60450, 'huasengheng', '2026-12-10')`,
+      [gold.rows[0]!.id],
+    );
+
+    const result = await db.query<{ symbol: string; asset_class: string }>(
+      `select symbol, asset_class from public.latest_market_prices`,
+    );
+    expect(result.rows).toEqual([{ symbol: 'GOLD965', asset_class: 'gold' }]);
+  });
+});

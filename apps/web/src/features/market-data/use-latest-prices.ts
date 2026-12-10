@@ -1,7 +1,8 @@
 import {
-  PRICE_MAX_LAG_BUSINESS_DAYS,
   bangkokDate,
   isPriceDateCurrent,
+  maxPriceLagFor,
+  type AssetClass,
   type MarketPrice,
 } from '@dcafolio/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -17,6 +18,7 @@ export type LatestPriceRow = {
   captured_at: string;
   price_date: string;
   is_stale: boolean;
+  asset_class: AssetClass;
 };
 
 /**
@@ -32,13 +34,14 @@ export function resolvePriceStatus(
   priceDate: string,
   isStale: boolean,
   now: Date = new Date(),
+  assetClass: AssetClass = 'thai_stock',
 ): 'fresh' | 'stale' {
   if (isStale) return 'stale';
 
   const today = bangkokDate(now);
   if (today === null) return 'stale';
 
-  return isPriceDateCurrent(priceDate, today, PRICE_MAX_LAG_BUSINESS_DAYS) ? 'fresh' : 'stale';
+  return isPriceDateCurrent(priceDate, today, maxPriceLagFor(assetClass)) ? 'fresh' : 'stale';
 }
 
 export function mapLatestPrice(row: LatestPriceRow, now: Date = new Date()): MarketPrice {
@@ -49,14 +52,16 @@ export function mapLatestPrice(row: LatestPriceRow, now: Date = new Date()): Mar
     provider: row.provider,
     capturedAt: row.captured_at,
     priceDate: row.price_date,
-    status: resolvePriceStatus(row.price_date, row.is_stale, now),
+    status: resolvePriceStatus(row.price_date, row.is_stale, now, row.asset_class),
   };
 }
 
 export async function fetchLatestPrices(): Promise<MarketPrice[]> {
   const { data, error } = await supabase
     .from('latest_market_prices')
-    .select('stock_id, symbol, price::text, provider, captured_at, price_date, is_stale');
+    .select(
+      'stock_id, symbol, price::text, provider, captured_at, price_date, is_stale, asset_class',
+    );
 
   if (error) throw error;
 

@@ -24,6 +24,12 @@ export type AssetUnit = (typeof ASSET_UNITS)[number];
  * decimals and rounding it to two would hide real movement; everything else
  * trades in satang.
  */
+export function maxPriceLagFor(assetClass: AssetClass): number {
+  // A fund's NAV for one day is published the next, so until it arrives the
+  // newest NAV there can be is two business days old.
+  return assetClass === 'mutual_fund' ? 2 : PRICE_MAX_LAG_BUSINESS_DAYS;
+}
+
 export function priceDecimals(assetClass: AssetClass): number {
   return assetClass === 'mutual_fund' ? 4 : MONEY_DECIMALS;
 }
