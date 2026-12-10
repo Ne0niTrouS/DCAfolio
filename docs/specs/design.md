@@ -1008,7 +1008,7 @@ One Edge Function, one adapter per asset class, each returning `{ price, priceDa
 | Class | Adapter | Value used |
 | --- | --- | --- |
 | `thai_stock` | Yahoo chart endpoint | `regularMarketPrice`, dated by `regularMarketTime` |
-| `mutual_fund` | SEC `GET /v2/fund/daily-info/nav` | `last_val` (NAV per unit) for `nav_date` |
+| `mutual_fund` | SEC `GET /v2/fund/daily-info/nav?proj_id&fund_class_name&start_nav_date&end_nav_date` (45 days) | `last_val` (NAV per unit) for the newest `nav_date` of the held class; `204` = none |
 | `gold` | Hua Seng Heng `GetPriceSeacon` | `BidAssociation`, dated by `LastUpdateAssociation` |
 
 `MARKET_DATA_PROVIDER=mock` stands in for every class. Otherwise each class goes to its own

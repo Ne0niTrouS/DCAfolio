@@ -48,6 +48,7 @@ npm run build     # when the phase touched apps/web
 | 25 | V2 — Exact grants, cache on sign-out, pinned function imports | ✅ Complete (not deployed) |
 | 26 | V2 — Password change only from a reset link; 12-character minimum | ✅ Complete (not deployed) |
 | 27 | V2 — Recovery decided from the signed token | ✅ Complete (not deployed; amr assumption to confirm live) |
+| 28 | V2 — Mutual funds live (SEC adapter checked with a key; SCBS&P500A, SCBNDQ(A)) | ✅ Complete (not deployed) |
 
 ---
 
@@ -1215,9 +1216,22 @@ No planned code phase is left. Remaining:
    change and a 12-character policy; `OWNER_USER_ID`; `db push` (`0008`–`0013`); both functions;
    the web build. Then: a sync, a manual price, a dividend, an export, the signed-in pages under
    the CSP, and one reset-email round trip.
-2. **Mutual funds** — one small phase once an SEC subscription key exists: confirm the NAV
-   request against a live response, find the `proj_id` of `SCBS&P500A` and `SCB NQ`, and add them
-   by migration.
+2. ~~**Mutual funds**~~ — done in Phase 28.
 3. **V2 Definition of Done** (`CLAUDE.md` §10.1) is then checked item by item against the live
    project.
+
+## PHASE 28 — Mutual Funds Live
+
+The owner obtained an SEC subscription key; the adapter was checked against the live API
+(`docs/specs/market-data-providers.md`, "Measured with a key").
+
+- **28.1** `navUrl` sends `fund_class_name` (except a "main" fund); `NAV_LOOKBACK_DAYS` 10 → 45;
+  `204` handled as no price. **Tests**: `sec.test.ts` against responses recorded that day
+  (`supabase/tests/fixtures/`). The adapter's own functions were also run against the live API.
+- **28.2** Migration `0014_seed_funds.sql`: `SCBS&P500A` (`M0643_2555:SCBS&P500A`) and
+  `SCBNDQ(A)` (`M0311_2564:SCBNDQ(A)`). **Tests**: `asset-classes.test.ts`.
+
+**Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 759 tests across 74 files ✅ · build ✅.
+**Known**: the SEC feed was fifteen days behind on 2026-12-10, so both funds will read as out of
+date until it catches up. **Not verified**: the deployed `market-data` with `SEC_API_KEY` set.
 

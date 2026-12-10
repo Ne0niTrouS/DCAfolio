@@ -144,7 +144,7 @@ reports a server configuration error — rather than trusting anyone who can sig
 
 `manual-price` lets the owner type a price in from a stock page. `SEC_API_KEY` is needed only
 once a mutual fund is held; gold needs no key. Apply the migrations (`supabase db push`) before
-deploying the functions: they rely on `0008`–`0013`.
+deploying the functions: they rely on `0008`–`0014`.
 
 `--use-api` builds the function on Supabase's side, so Docker is not needed locally.
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically; do not set them

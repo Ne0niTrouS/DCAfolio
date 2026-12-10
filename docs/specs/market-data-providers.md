@@ -168,15 +168,22 @@ SEC's name and logo, which requires prior written consent and which DCAfolio has
 This is the first candidate to pass all seven criteria. Yahoo fails three and is in use only
 under the explicit acceptance recorded in `context.md` §8.1.
 
-### Not verified
+### Measured with a key (2026-12-10)
 
-- **Whether `SCBS&P500A` is in the data.** The gateway rejects for a missing key before it reads
-  any parameter, so no symbol can be confirmed without a subscription. Obtaining one means
-  creating an account, which is the project owner's to do.
-- **The precision of a real NAV figure.** The schema says `number`; how many decimals arrive is
-  a question for a live response.
-- **What registration requires.** The documented steps stop at "sign up"; whether that needs Thai
-  identification or an approval wait is not visible without an account.
+The owner obtained a subscription key; these were checked against the live API.
+
+| Question | Result |
+| --- | --- |
+| Is `SCBS&P500A` in the data? | Yes: `proj_id` `M0643_2555`, `fund_class_name` `SCBS&P500A`, one of nine classes of `SCBS&P500FUND`. `SCBNDQ(A)` is `M0311_2564`, one of eight classes of `SCBNDQ`. Both *ชนิดสะสมมูลค่า*. |
+| Request parameters | `proj_id`, `fund_class_name`, `start_nav_date` and `end_nav_date` as `YYYY-MM-DD` are accepted. `nav_date`, `start_date`/`end_date` are rejected with 400; `YYYYMMDD` dates give 500. |
+| Empty window | `204` with an empty body. |
+| Paging | 100 rows a page, oldest first, with `next_cursor`. Without `fund_class_name`, a nine-class fund's first page is its oldest days. |
+| NAV precision | Four decimals (`35.9581`, `14.7345`). |
+| How current? | Normally the NAV for day *T* appears at about 00:01 on *T*+2. **On 2026-12-10 the newest NAV of every fund checked was 2026-11-25**, last updated 2026-11-27 — fifteen days behind, apparently a pause on the SEC's side. |
+
+Consequences, made in Phase 28: a 45-day request window, the class filter on every request, and
+an explicit 204. Staleness is not relaxed: while the SEC is behind, funds read as out of date,
+which is true. Recorded responses are in `supabase/tests/fixtures/`.
 
 ### What adopting it would cost
 
