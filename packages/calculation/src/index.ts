@@ -8,3 +8,4 @@ export * from './decimal';
 export * from './primitives';
 export * from './dca';
 export * from './portfolio';
+export * from './analytics';
