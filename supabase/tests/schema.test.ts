@@ -35,6 +35,7 @@ describe('migrations', () => {
 
     expect(result.rows.map((r) => r.table_name)).toEqual([
       'market_prices',
+      'price_sync_logs',
       'profiles',
       'stocks',
       'transactions',
@@ -60,9 +61,9 @@ describe('migrations', () => {
   it('exposes the latest price per stock through latest_market_prices', async () => {
     await asServiceRole(db, async () => {
       await db.query(
-        `insert into public.market_prices (stock_id, price, provider, captured_at)
-         values ($1, 60.00, 'mock', now() - interval '2 hours'),
-                ($1, 65.25, 'mock', now())`,
+        `insert into public.market_prices (stock_id, price, provider, price_date)
+         values ($1, 60.00, 'mock', '2026-12-09'),
+                ($1, 65.25, 'mock', '2026-12-10')`,
         [stockId],
       );
     });
@@ -83,7 +84,9 @@ describe('migrations', () => {
     );
 
     expect(result.rows.map((r) => r.indexname)).toEqual([
+      'market_prices_stock_date_idx',
       'market_prices_stock_time_idx',
+      'price_sync_logs_started_idx',
       'transactions_user_date_idx',
       'transactions_user_stock_idx',
     ]);

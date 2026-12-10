@@ -59,6 +59,7 @@ export const MIGRATIONS = [
   '0005_more_stocks.sql',
   '0006_service_role_grants.sql',
   '0007_drop_stock_admin_grants.sql',
+  '0008_price_history.sql',
 ];
 
 export function migrationPath(migration: string): string {
@@ -72,15 +73,24 @@ export type TestDb = PGlite;
  * applied. The stock master is migration 0004, so it arrives automatically —
  * exactly as it does on a real project after `supabase db push`.
  */
-export async function createTestDb(): Promise<TestDb> {
+export async function createTestDb(
+  options: { before?: (typeof MIGRATIONS)[number] } = {},
+): Promise<TestDb> {
   const db = new PGlite();
   await db.exec(SUPABASE_SHIM);
 
-  for (const migration of MIGRATIONS) {
-    await db.exec(await readFile(migrationPath(migration), 'utf8'));
+  // `before` stops short of one migration, so a test can seed the data that
+  // migration has to carry forward and then apply it with `applyMigration`.
+  const stop = options.before ? MIGRATIONS.indexOf(options.before) : MIGRATIONS.length;
+  for (const migration of MIGRATIONS.slice(0, stop)) {
+    await applyMigration(db, migration);
   }
 
   return db;
+}
+
+export async function applyMigration(db: TestDb, migration: string): Promise<void> {
+  await db.exec(await readFile(migrationPath(migration), 'utf8'));
 }
 
 /** Creates an auth user and returns its id. */
