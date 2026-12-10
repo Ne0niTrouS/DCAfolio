@@ -52,6 +52,12 @@ import {
   SEC_PROVIDER_ID,
 } from '../_shared/sec.ts';
 
+/** A `running` log row older than this belongs to a run that died. */
+const STALE_RUN_MINUTES = 10;
+
+/** Postgres SQLSTATE for a unique-constraint violation. */
+const UNIQUE_VIOLATION = '23505';
+
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -367,6 +373,20 @@ async function handle(request: Request): Promise<Response> {
     return json({ provider: providerId, captured: 0, stale: 0, marketState: 'unknown' }, 200);
   }
 
+  // A run killed mid-way (a timeout, a redeploy) never closes its log row, and
+  // that row holds the one-running-sync lock (migration 0012). Ten minutes is
+  // far past any real run, so an older `running` row is closed as failed.
+  const { error: reclaimError } = await supabase
+    .from('price_sync_logs')
+    .update({
+      status: 'failed',
+      completed_at: new Date().toISOString(),
+      error_message: 'Did not finish',
+    })
+    .eq('status', 'running')
+    .lt('started_at', new Date(Date.now() - STALE_RUN_MINUTES * 60_000).toISOString());
+  if (reclaimError) console.error('Closing an unfinished sync failed:', reclaimError);
+
   // Cooldown: the refresh button is one click, but a reload loop is no clicks
   // at all. Without this the provider sees a request per press of F5.
   // The cooldown counts from the last run, logged whether or not it worked:
@@ -403,6 +423,22 @@ async function handle(request: Request): Promise<Response> {
     .insert({ provider: providerId, status: 'running', total_assets: stocks.size })
     .select('id')
     .single();
+
+  // Another run holds the lock: two presses arrived together and both passed
+  // the cooldown. This one stands down instead of asking the sources twice.
+  if (logError?.code === UNIQUE_VIOLATION) {
+    return json(
+      {
+        provider: providerId,
+        captured: 0,
+        stale: 0,
+        skipped: true,
+        retryInMinutes: 1,
+        cooldownMinutes: SYNC_COOLDOWN_MINUTES,
+      },
+      200,
+    );
+  }
 
   if (logError || !logRow) {
     console.error('Opening the sync log failed:', logError);
