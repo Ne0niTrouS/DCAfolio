@@ -117,7 +117,8 @@ export const th: Dictionary = {
   'dashboard.profitLoss': 'กำไร/ขาดทุน',
   'dashboard.returnPercent': 'ผลตอบแทน %',
   'dashboard.dcaPerMonth': 'DCA / เดือน',
-  'dashboard.partialPricing': 'บางส่วน — บางหุ้นยังไม่มีราคา',
+  'dashboard.partialPricing':
+    'บางส่วน — บางรายการยังไม่มีราคา กำไร/ขาดทุนและผลตอบแทนจึงคิดเฉพาะรายการที่มีราคาแล้ว',
   'dashboard.allocation': 'สัดส่วนพอร์ตการลงทุน',
   'dashboard.recentTransactions': 'รายการล่าสุด',
   'dashboard.viewAll': 'ดูทั้งหมด',

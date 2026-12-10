@@ -45,7 +45,9 @@ function Figure({
 export function PortfolioSummaryCard({ portfolio }: { portfolio: Portfolio }) {
   const t = useT();
 
-  const width = barPercent(portfolio.totalInvested, portfolio.currentValue);
+  // Priced cost, not total cost: an unpriced holding has no value on this bar
+  // to be compared with.
+  const width = barPercent(portfolio.pricedInvested, portfolio.currentValue);
   const gained = portfolio.profitLoss !== null && Number(portfolio.profitLoss) >= 0;
 
   return (

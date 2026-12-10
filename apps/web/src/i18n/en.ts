@@ -120,7 +120,8 @@ export const en = {
   'dashboard.profitLoss': 'Profit/Loss',
   'dashboard.returnPercent': 'Return %',
   'dashboard.dcaPerMonth': 'DCA / Month',
-  'dashboard.partialPricing': 'Partial — some stocks have no price yet',
+  'dashboard.partialPricing':
+    'Partial — some holdings have no price yet, so profit and return cover only the priced ones',
   'dashboard.allocation': 'Portfolio Allocation',
   'dashboard.recentTransactions': 'Recent Transactions',
   'dashboard.viewAll': 'View All',

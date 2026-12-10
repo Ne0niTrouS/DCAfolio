@@ -11,6 +11,7 @@ function portfolio(overrides: Partial<Portfolio> = {}): Portfolio {
   return {
     positions: [],
     totalInvested: '4738.49',
+    pricedInvested: '4738.49',
     totalShares: '1100',
     currentValue: '3881.00',
     profitLoss: '-857.49',
@@ -88,6 +89,24 @@ describe('PortfolioSummaryCard', () => {
     render(<PortfolioSummaryCard portfolio={portfolio({ hasIncompletePricing: true })} />);
 
     expect(screen.getByText(phrase('dashboard.partialPricing'))).toBeInTheDocument();
+  });
+
+  it('compares a partial value only with the cost of what was valued', () => {
+    // 3,881 of value against 7,762 of priced cost is 50%; measured against the
+    // full 9,000 it would read as 43% and look like a loss nobody has made.
+    render(
+      <PortfolioSummaryCard
+        portfolio={portfolio({
+          totalInvested: '9000.00',
+          pricedInvested: '7762.00',
+          hasIncompletePricing: true,
+        })}
+      />,
+    );
+
+    expect(
+      screen.getByText(phrase('dashboard.valueVsCostHint', { percent: '50' })),
+    ).toBeInTheDocument();
   });
 
   it('compares value against cost in words as well as a bar', () => {

@@ -56,6 +56,11 @@ export type Position = {
 export type Portfolio = {
   positions: Position[];
   totalInvested: string;
+  /**
+   * Cost of the positions that have a price — what `currentValue` is measured
+   * against. Equals `totalInvested` unless pricing is incomplete.
+   */
+  pricedInvested: string;
   totalShares: string;
   currentValue: string | null;
   profitLoss: string | null;
@@ -131,7 +136,17 @@ export function computePortfolio(inputs: readonly PositionInput[]): Portfolio {
           ),
         );
 
-  const portfolioProfit = profitLoss(portfolioValue, totals.totalInvested);
+  // An unpriced holding is left out of the comparison, not counted as worth
+  // nothing: its cost stays in `totalInvested`, but subtracting it from a value
+  // that does not include it would report a loss that does not exist.
+  const pricedInvested = netAmounts(
+    pricedPositions.map((position) => ({
+      investedAmount: position.totalInvested,
+      shares: position.totalShares,
+    })),
+  ).totalInvested;
+
+  const portfolioProfit = profitLoss(portfolioValue, pricedInvested);
 
   const ranked = [...positions].sort((a, b) =>
     parseDecimal(sortKey(b)).comparedTo(parseDecimal(sortKey(a))),
@@ -148,10 +163,11 @@ export function computePortfolio(inputs: readonly PositionInput[]): Portfolio {
   return {
     positions: withAllocation,
     totalInvested: totals.totalInvested,
+    pricedInvested,
     totalShares: roundShares(totals.totalShares),
     currentValue: portfolioValue,
     profitLoss: portfolioProfit,
-    returnPercent: returnPercent(portfolioProfit, totals.totalInvested),
+    returnPercent: returnPercent(portfolioProfit, pricedInvested),
     dcaPerMonth: dcaPerMonth(allTransactions),
     transactionCount: allTransactions.length,
     hasIncompletePricing,

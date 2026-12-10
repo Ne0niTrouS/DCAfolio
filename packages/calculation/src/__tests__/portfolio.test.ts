@@ -161,6 +161,31 @@ describe('computePortfolio', () => {
     expect(portfolio.positions.find((p) => p.symbol === 'PTT')!.currentValue).toBeNull();
   });
 
+  it('measures profit only against the cost of what was valued', () => {
+    // CPALL cost 78,500 and is worth 81,562.50; PTT cost 20,000 and has no
+    // price. Comparing CPALL's value with all 98,500 would report a 16,937.50
+    // loss that does not exist.
+    const portfolio = computePortfolio([CPALL, { ...portfolioInputs[1]!, price: null }]);
+
+    expect(portfolio.pricedInvested).toBe('78500.00');
+    expect(portfolio.profitLoss).toBe('3062.50');
+    expect(portfolio.returnPercent).toBe(3.9);
+    expect(portfolio.totalInvested).toBe('98500.00');
+  });
+
+  it('prices every position against the full cost when nothing is missing', () => {
+    const portfolio = computePortfolio(portfolioInputs);
+
+    expect(portfolio.pricedInvested).toBe(portfolio.totalInvested);
+  });
+
+  it('has no priced cost when nothing is priced', () => {
+    const portfolio = computePortfolio([{ ...CPALL, price: null }]);
+
+    expect(portfolio.pricedInvested).toBe('0.00');
+    expect(portfolio.profitLoss).toBeNull();
+  });
+
   it('reports no value at all when nothing is priced', () => {
     const portfolio = computePortfolio([
       { ...CPALL, price: null },
