@@ -140,6 +140,8 @@ export const th: Dictionary = {
   'auth.passwordRequired': 'กรุณากรอกรหัสผ่าน',
   'auth.resetTitle': 'ตั้งรหัสผ่านใหม่',
   'auth.sendResetLink': 'ส่งลิงก์ตั้งรหัสผ่านใหม่',
+  'auth.recoveryLinkRequired':
+    'เพื่อความปลอดภัย เปลี่ยนรหัสผ่านได้จากลิงก์ในอีเมลรีเซ็ตรหัสผ่านเท่านั้น',
   'auth.resetSent': 'หากมีบัญชีสำหรับอีเมลนี้ ระบบได้ส่งลิงก์ตั้งรหัสผ่านใหม่ไปแล้ว',
   'auth.chooseNewPassword': 'ตั้งรหัสผ่านใหม่',
   'auth.newPassword': 'รหัสผ่านใหม่',

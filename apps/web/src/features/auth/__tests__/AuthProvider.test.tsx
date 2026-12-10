@@ -44,15 +44,26 @@ function sessionFor(userId: string): Session {
 }
 
 function Probe() {
-  const { status, user, signIn, signOut, requestPasswordReset, updatePassword } = useAuth();
+  const {
+    status,
+    user,
+    signIn,
+    signOut,
+    requestPasswordReset,
+    updatePassword,
+    passwordRecovery,
+  } = useAuth();
   return (
     <div>
+      <span data-testid="recovery">{String(passwordRecovery)}</span>
       <span data-testid="status">{status}</span>
       <span data-testid="user">{user?.id ?? 'none'}</span>
       <button onClick={() => void signIn('owner@example.com', 'pw')}>sign in</button>
       <button onClick={() => void signOut()}>sign out</button>
       <button onClick={() => void requestPasswordReset('owner@example.com')}>reset</button>
-      <button onClick={() => void updatePassword('new password')}>update</button>
+      <button onClick={() => void updatePassword('new password').catch(() => {})}>
+        update
+      </button>
     </div>
   );
 }
@@ -146,9 +157,13 @@ describe('AuthProvider', () => {
     );
 
     screen.getByText('sign in').click();
-    screen.getByText('sign out').click();
     screen.getByText('reset').click();
+    // Changing a password needs a recovery session; see 'password recovery'.
+    act(() => {
+      for (const handler of mocks.handlers) handler('PASSWORD_RECOVERY', sessionFor('owner'));
+    });
     screen.getByText('update').click();
+    screen.getByText('sign out').click();
 
     await waitFor(() => {
       expect(mocks.signInWithPassword).toHaveBeenCalledWith({
@@ -212,5 +227,61 @@ describe('cached data across sign-ins', () => {
     emit(sessionFor('owner'));
 
     expect(client.getQueryData(['transactions'])).toEqual([{ id: 'cached' }]);
+  });
+});
+
+describe('password recovery', () => {
+  function emit(event: string, session: Session | null) {
+    act(() => {
+      for (const handler of mocks.handlers) handler(event, session);
+    });
+  }
+
+  it('is not a recovery session merely because someone is signed in', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: sessionFor('owner') }, error: null });
+    renderProvider();
+
+    await waitFor(() =>
+      expect(screen.getByTestId('status')).toHaveTextContent('authenticated'),
+    );
+    expect(screen.getByTestId('recovery')).toHaveTextContent('false');
+  });
+
+  it('becomes one when Supabase reports a recovery link was followed', async () => {
+    renderProvider();
+    emit('PASSWORD_RECOVERY', sessionFor('owner'));
+
+    await waitFor(() => expect(screen.getByTestId('recovery')).toHaveTextContent('true'));
+  });
+
+  it('ends on sign-out', async () => {
+    renderProvider();
+    emit('PASSWORD_RECOVERY', sessionFor('owner'));
+    emit('SIGNED_OUT', null);
+
+    await waitFor(() => expect(screen.getByTestId('recovery')).toHaveTextContent('false'));
+  });
+
+  it('ends once the new password is saved, so it cannot be changed twice', async () => {
+    renderProvider();
+    emit('PASSWORD_RECOVERY', sessionFor('owner'));
+    await waitFor(() => expect(screen.getByTestId('recovery')).toHaveTextContent('true'));
+
+    act(() => screen.getByRole('button', { name: 'update' }).click());
+
+    await waitFor(() => expect(screen.getByTestId('recovery')).toHaveTextContent('false'));
+    expect(mocks.updateUser).toHaveBeenCalledWith({ password: 'new password' });
+  });
+
+  it('refuses to change the password outside a recovery session', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: sessionFor('owner') }, error: null });
+    renderProvider();
+    await waitFor(() =>
+      expect(screen.getByTestId('status')).toHaveTextContent('authenticated'),
+    );
+
+    act(() => screen.getByRole('button', { name: 'update' }).click());
+
+    await waitFor(() => expect(mocks.updateUser).not.toHaveBeenCalled());
   });
 });

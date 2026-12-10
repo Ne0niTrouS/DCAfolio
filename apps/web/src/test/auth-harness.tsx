@@ -26,6 +26,7 @@ export function createAuthValue(overrides: Partial<AuthContextValue> = {}): Auth
     signOut: vi.fn(async () => {}),
     requestPasswordReset: vi.fn(async () => {}),
     updatePassword: vi.fn(async () => {}),
+    passwordRecovery: false,
     ...overrides,
   };
 }

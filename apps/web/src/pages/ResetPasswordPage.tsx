@@ -14,10 +14,11 @@ import { useAuth } from '@/features/auth/use-auth';
 import type { TranslationKey } from '@/i18n/en';
 import { useLanguage } from '@/i18n/use-language';
 
-const MIN_PASSWORD_LENGTH = 8;
+/** Matches the password policy the runbook sets in Supabase (Step 4). */
+const MIN_PASSWORD_LENGTH = 12;
 
 export function ResetPasswordPage() {
-  const { updatePassword } = useAuth();
+  const { updatePassword, passwordRecovery } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
 
@@ -72,40 +73,54 @@ export function ResetPasswordPage() {
           <p className="mt-1 text-sm text-nav-ink-muted">{t('auth.chooseNewPassword')}</p>
         </header>
 
-        <form onSubmit={handleSubmit} noValidate className="mt-7 flex flex-col gap-3.5">
-          {formError ? <Alert surface="dark">{t(formError)}</Alert> : null}
+        {!passwordRecovery ? (
+          <div className="mt-7 flex flex-col gap-4 text-center">
+            <Alert surface="dark" tone="info">
+              {t('auth.recoveryLinkRequired')}
+            </Alert>
+            <Link
+              to="/forgot-password"
+              className="font-medium text-accent-bright hover:underline"
+            >
+              {t('auth.sendResetLink')}
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} noValidate className="mt-7 flex flex-col gap-3.5">
+            {formError ? <Alert surface="dark">{t(formError)}</Alert> : null}
 
-          <TextField
-            label={t('auth.newPassword')}
-            tone="dark"
-            icon={<LockIcon className="size-4.5" />}
-            type="password"
-            name="password"
-            autoComplete="new-password"
-            value={password}
-            error={
-              errors.password ? t(errors.password, { count: MIN_PASSWORD_LENGTH }) : undefined
-            }
-            hint={t('auth.passwordHint', { count: MIN_PASSWORD_LENGTH })}
-            onChange={(event) => setPassword(event.target.value)}
-          />
+            <TextField
+              label={t('auth.newPassword')}
+              tone="dark"
+              icon={<LockIcon className="size-4.5" />}
+              type="password"
+              name="password"
+              autoComplete="new-password"
+              value={password}
+              error={
+                errors.password ? t(errors.password, { count: MIN_PASSWORD_LENGTH }) : undefined
+              }
+              hint={t('auth.passwordHint', { count: MIN_PASSWORD_LENGTH })}
+              onChange={(event) => setPassword(event.target.value)}
+            />
 
-          <TextField
-            label={t('auth.confirmNewPassword')}
-            tone="dark"
-            icon={<LockIcon className="size-4.5" />}
-            type="password"
-            name="confirmation"
-            autoComplete="new-password"
-            value={confirmation}
-            error={errors.confirmation ? t(errors.confirmation) : undefined}
-            onChange={(event) => setConfirmation(event.target.value)}
-          />
+            <TextField
+              label={t('auth.confirmNewPassword')}
+              tone="dark"
+              icon={<LockIcon className="size-4.5" />}
+              type="password"
+              name="confirmation"
+              autoComplete="new-password"
+              value={confirmation}
+              error={errors.confirmation ? t(errors.confirmation) : undefined}
+              onChange={(event) => setConfirmation(event.target.value)}
+            />
 
-          <Button type="submit" pending={pending} className="mt-2 w-full">
-            {t('auth.updatePassword')}
-          </Button>
-        </form>
+            <Button type="submit" pending={pending} className="mt-2 w-full">
+              {t('auth.updatePassword')}
+            </Button>
+          </form>
+        )}
 
         <p className="mt-6 text-center text-sm">
           <Link to="/login" className="font-medium text-accent-bright hover:underline">

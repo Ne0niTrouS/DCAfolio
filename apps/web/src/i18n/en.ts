@@ -146,6 +146,8 @@ export const en = {
   'auth.passwordRequired': 'Enter your password.',
   'auth.resetTitle': 'Reset your password',
   'auth.sendResetLink': 'Send reset link',
+  'auth.recoveryLinkRequired':
+    'For your security, a password can only be changed from the link in a password-reset email.',
   'auth.resetSent': 'If an account exists for that address, a reset link has been sent.',
   'auth.chooseNewPassword': 'Choose a new password',
   'auth.newPassword': 'New password',
