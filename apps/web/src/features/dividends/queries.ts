@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { mapStock, type StockRow } from '@/features/transactions/mappers';
 import type { TransactionFilters } from '@/features/transactions/queries';
+import { fetchAll } from '@/lib/fetch-all';
 import { queryKeys } from '@/lib/query-client';
 import { supabase } from '@/lib/supabase';
 
@@ -52,21 +53,22 @@ export function mapDividend(row: DividendRow): DividendWithStock | null {
 export async function fetchDividends(
   filters: TransactionFilters = {},
 ): Promise<DividendWithStock[]> {
-  let query = supabase
-    .from('dividends')
-    .select(DIVIDEND_SELECT)
-    .order('pay_date', { ascending: false })
-    .order('created_at', { ascending: false });
+  const rows = await fetchAll((from, to) => {
+    let query = supabase.from('dividends').select(DIVIDEND_SELECT);
 
-  // RLS already scopes rows to the signed-in user; these are only user filters.
-  if (filters.stockId) query = query.eq('stock_id', filters.stockId);
-  if (filters.from) query = query.gte('pay_date', filters.from);
-  if (filters.to) query = query.lte('pay_date', filters.to);
+    // RLS already scopes rows to the signed-in user; these are only user filters.
+    if (filters.stockId) query = query.eq('stock_id', filters.stockId);
+    if (filters.from) query = query.gte('pay_date', filters.from);
+    if (filters.to) query = query.lte('pay_date', filters.to);
 
-  const { data, error } = await query;
+    return query
+      .order('pay_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, to);
+  });
 
-  if (error) throw error;
-  return (data as unknown as DividendRow[])
+  return (rows as unknown as DividendRow[])
     .map(mapDividend)
     .filter((dividend): dividend is DividendWithStock => dividend !== null);
 }

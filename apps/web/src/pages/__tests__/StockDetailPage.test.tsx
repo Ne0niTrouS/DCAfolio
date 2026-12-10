@@ -31,7 +31,7 @@ vi.mock('@/lib/supabase', () => ({
             }),
           ),
       };
-      for (const method of ['select', 'eq', 'gte', 'lte', 'order']) {
+      for (const method of ['select', 'eq', 'gte', 'lte', 'order', 'range']) {
         builder[method] = () => builder;
       }
       return builder;

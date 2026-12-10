@@ -1,6 +1,7 @@
 import type { Stock, TransactionWithStock } from '@dcafolio/shared';
 import { useQuery } from '@tanstack/react-query';
 
+import { fetchAll } from '@/lib/fetch-all';
 import { queryKeys } from '@/lib/query-client';
 import { supabase } from '@/lib/supabase';
 
@@ -31,21 +32,22 @@ export type TransactionFilters = {
 export async function fetchTransactions(
   filters: TransactionFilters = {},
 ): Promise<TransactionWithStock[]> {
-  let query = supabase
-    .from('transactions')
-    .select(TRANSACTION_SELECT)
-    .order('purchase_date', { ascending: false })
-    .order('created_at', { ascending: false });
+  const rows = await fetchAll((from, to) => {
+    let query = supabase.from('transactions').select(TRANSACTION_SELECT);
 
-  // RLS already scopes rows to the signed-in user; these are only user filters.
-  if (filters.stockId) query = query.eq('stock_id', filters.stockId);
-  if (filters.from) query = query.gte('purchase_date', filters.from);
-  if (filters.to) query = query.lte('purchase_date', filters.to);
+    // RLS already scopes rows to the signed-in user; these are only user filters.
+    if (filters.stockId) query = query.eq('stock_id', filters.stockId);
+    if (filters.from) query = query.gte('purchase_date', filters.from);
+    if (filters.to) query = query.lte('purchase_date', filters.to);
 
-  const { data, error } = await query;
-  if (error) throw error;
+    return query
+      .order('purchase_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, to);
+  });
 
-  return (data as unknown as TransactionRow[]).map(mapTransaction);
+  return (rows as unknown as TransactionRow[]).map(mapTransaction);
 }
 
 export function useTransactions(filters: TransactionFilters = {}) {
@@ -56,14 +58,16 @@ export function useTransactions(filters: TransactionFilters = {}) {
 }
 
 export async function fetchStocks(): Promise<Stock[]> {
-  const { data, error } = await supabase
-    .from('stocks')
-    .select(STOCK_SELECT)
-    .eq('is_active', true)
-    .order('symbol');
-
-  if (error) throw error;
-  return (data as unknown as StockRow[]).map(mapStock);
+  const rows = await fetchAll((from, to) =>
+    supabase
+      .from('stocks')
+      .select(STOCK_SELECT)
+      .eq('is_active', true)
+      .order('symbol')
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
+  return (rows as unknown as StockRow[]).map(mapStock);
 }
 
 export function useStocks() {

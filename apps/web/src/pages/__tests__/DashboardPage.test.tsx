@@ -28,7 +28,7 @@ vi.mock('@/lib/supabase', () => ({
       const builder: Record<string, unknown> = {
         then: (resolve: (value: unknown) => unknown) => Promise.resolve(resolve(respond())),
       };
-      for (const method of ['select', 'eq', 'gte', 'lte', 'order', 'in', 'limit']) {
+      for (const method of ['select', 'eq', 'gte', 'lte', 'order', 'in', 'limit', 'range']) {
         builder[method] = () => builder;
       }
       return builder;

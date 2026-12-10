@@ -1,20 +1,25 @@
 import { useQuery } from '@tanstack/react-query';
 
 import type { PriceHistoryRow } from '@/features/portfolio/value-history';
+import { fetchAll } from '@/lib/fetch-all';
 import { queryKeys } from '@/lib/query-client';
 import { supabase } from '@/lib/supabase';
 
 export async function fetchPriceHistory(
   stockIds: readonly string[],
 ): Promise<PriceHistoryRow[]> {
-  const { data, error } = await supabase
-    .from('market_prices')
-    .select('stock_id, price_date, price::text, provider, captured_at')
-    .in('stock_id', [...stockIds])
-    .order('price_date', { ascending: true });
-
-  if (error) throw error;
-  return data as unknown as PriceHistoryRow[];
+  // One row per asset per day reaches 1,000 within months, and the newest rows
+  // are the ones a single page would drop.
+  const rows = await fetchAll((from, to) =>
+    supabase
+      .from('market_prices')
+      .select('stock_id, price_date, price::text, provider, captured_at')
+      .in('stock_id', [...stockIds])
+      .order('price_date', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
+  return rows as unknown as PriceHistoryRow[];
 }
 
 /**

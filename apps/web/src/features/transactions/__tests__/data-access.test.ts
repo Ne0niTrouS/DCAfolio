@@ -187,3 +187,29 @@ describe('mutations', () => {
     await expect(createTransaction(input)).rejects.toThrow(/row-level security/);
   });
 });
+
+describe('reading more rows than one page holds', () => {
+  it('fetches every transaction, not only the first 1,000', async () => {
+    const rows = Array.from({ length: 2345 }, (_, index) => ({ ...ROW, id: `tx-${index}` }));
+    const mock = useMock({ data: rows });
+
+    const transactions = await fetchTransactions();
+
+    expect(transactions).toHaveLength(2345);
+    expect(mock.calls.map((call) => call.range)).toEqual([
+      [0, 999],
+      [1000, 1999],
+      [2000, 2999],
+    ]);
+  });
+
+  it('orders by id last, so no row repeats or goes missing between pages', async () => {
+    const mock = useMock({ data: [ROW] });
+    await fetchTransactions();
+
+    expect(lastCall(mock.calls).order.at(-1)).toEqual({
+      column: 'id',
+      options: { ascending: true },
+    });
+  });
+});

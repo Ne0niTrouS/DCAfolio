@@ -14,7 +14,7 @@ vi.mock('@/lib/supabase', () => ({
         then: (resolve: (value: unknown) => unknown) =>
           Promise.resolve(resolve({ data: state.stocks, error: state.error })),
       };
-      for (const method of ['select', 'eq', 'order']) builder[method] = () => builder;
+      for (const method of ['select', 'eq', 'order', 'range']) builder[method] = () => builder;
       return builder;
     },
   },
