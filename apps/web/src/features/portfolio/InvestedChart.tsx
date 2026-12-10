@@ -28,7 +28,7 @@ function compactMoney(value: number): string {
 /**
  * Cumulative invested amount over time, as a filled line.
  *
- * Requires at least two points; `InvestedPanel` is what enforces that. One
+ * Requires at least two points; `PortfolioValuePanel` is what enforces that. One
  * purchase is not a trend: this used to stretch a flat segment across the full
  * width with the same date at both ends, which looked like a chart and said
  * nothing. Ratios here are layout, not money, so plain `number` arithmetic is

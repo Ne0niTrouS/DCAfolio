@@ -1,3 +1,5 @@
+import { allocationByClass, valueSeries } from '@dcafolio/calculation';
+import { todayIsoDate } from '@dcafolio/shared';
 import { useMemo, type CSSProperties } from 'react';
 
 import { Panel } from '@/components/Panel';
@@ -7,15 +9,18 @@ import { MarketStatusStrip } from '@/features/market-data/MarketStatusStrip';
 import { syncStateFrom } from '@/features/market-data/market-status';
 import { useLatestPrices } from '@/features/market-data/use-latest-prices';
 import { useMarketStatus } from '@/features/market-data/use-market-status';
+import { usePriceHistory } from '@/features/market-data/use-price-history';
 import { syncErrorKey, useSyncPrices } from '@/features/market-data/use-sync-prices';
 import { DashboardSkeleton } from '@/features/portfolio/DashboardSkeleton';
-import { InvestedPanel } from '@/features/portfolio/InvestedPanel';
+import { ClassAllocationPanel } from '@/features/portfolio/ClassAllocationPanel';
 import { PortfolioSummaryCard } from '@/features/portfolio/PortfolioSummaryCard';
+import { PortfolioValuePanel } from '@/features/portfolio/PortfolioValuePanel';
 import { PositionList } from '@/features/portfolio/PositionList';
 import { RecentTransactions } from '@/features/portfolio/RecentTransactions';
 import { SummaryCard } from '@/features/portfolio/SummaryCard';
 import { investedSeries } from '@/features/portfolio/invested-series';
 import { usePortfolio } from '@/features/portfolio/use-portfolio';
+import { toHoldingHistories } from '@/features/portfolio/value-history';
 import { useT } from '@/i18n/use-language';
 import { mapDataError } from '@/lib/errors';
 
@@ -27,6 +32,17 @@ export function DashboardPage() {
   const sync = useSyncPrices();
 
   const series = useMemo(() => investedSeries(transactions), [transactions]);
+  const classes = useMemo(() => allocationByClass(portfolio.positions), [portfolio.positions]);
+
+  const heldIds = useMemo(
+    () => portfolio.positions.map((position) => position.stockId),
+    [portfolio.positions],
+  );
+  const priceHistory = usePriceHistory(heldIds);
+  const valuePoints = useMemo(
+    () => valueSeries(toHoldingHistories(transactions, priceHistory.data ?? [])),
+    [transactions, priceHistory.data],
+  );
 
   // Derived from the mutation rather than tracked separately, so the panel
   // cannot claim a success the request never had.
@@ -87,7 +103,15 @@ export function DashboardPage() {
               />
             </Panel>
 
-            <InvestedPanel points={series} />
+            <ClassAllocationPanel rows={classes} />
+          </div>
+
+          <div className="enter" style={{ '--enter-delay': '150ms' } as CSSProperties}>
+            <PortfolioValuePanel
+              valuePoints={valuePoints}
+              investedPoints={series}
+              today={todayIsoDate()}
+            />
           </div>
 
           <div

@@ -28,7 +28,7 @@ vi.mock('@/lib/supabase', () => ({
       const builder: Record<string, unknown> = {
         then: (resolve: (value: unknown) => unknown) => Promise.resolve(resolve(respond())),
       };
-      for (const method of ['select', 'eq', 'gte', 'lte', 'order']) {
+      for (const method of ['select', 'eq', 'gte', 'lte', 'order', 'in', 'limit']) {
         builder[method] = () => builder;
       }
       return builder;
@@ -153,7 +153,9 @@ describe('DashboardPage', () => {
     state.prices = [priceRow()];
     render();
 
-    expect(await screen.findByText(phrase('dashboard.notEnoughHistory'))).toBeInTheDocument();
+    // No value history yet, and one purchase date is not a trend either.
+    expect(await screen.findByText(phrase('dashboard.valueHistoryHint'))).toBeInTheDocument();
+    expect(screen.getByText(phrase('dashboard.noChartData'))).toBeInTheDocument();
   });
 
   it('signs a loss explicitly rather than relying on colour', async () => {
