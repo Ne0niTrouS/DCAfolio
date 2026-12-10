@@ -16,6 +16,8 @@ const CPALL: PositionInput = {
   stockId: 'stock-cpall',
   symbol: 'CPALL',
   nameTh: 'บริษัท ซีพี ออลล์ จำกัด (มหาชน)',
+  assetClass: 'thai_stock',
+  unit: 'share',
   transactions: [
     { purchaseDate: '2026-06-09', investedAmount: '39250.00', shares: '625' },
     { purchaseDate: '2026-07-09', investedAmount: '39250.00', shares: '625' },
@@ -29,6 +31,8 @@ describe('computePosition', () => {
       stockId: 's1',
       symbol: 'PTT',
       nameTh: 'บริษัท ปตท. จำกัด (มหาชน)',
+      assetClass: 'thai_stock',
+      unit: 'share',
       transactions: [{ purchaseDate: '2026-08-09', investedAmount: '12500', shares: '200' }],
       price: priced('65.00'),
     });
@@ -48,6 +52,8 @@ describe('computePosition', () => {
       stockId: 's1',
       symbol: 'AOT',
       nameTh: 'บริษัท ท่าอากาศยานไทย จำกัด (มหาชน)',
+      assetClass: 'thai_stock',
+      unit: 'share',
       transactions: [
         { purchaseDate: '2026-06-09', investedAmount: '10000', shares: '200' }, // 50.00
         { purchaseDate: '2026-07-09', investedAmount: '12000', shares: '200' }, // 60.00
@@ -68,6 +74,8 @@ describe('computePosition', () => {
       stockId: 's1',
       symbol: 'BBL',
       nameTh: 'ธนาคารกรุงเทพ จำกัด (มหาชน)',
+      assetClass: 'thai_stock',
+      unit: 'share',
       transactions: [{ purchaseDate: '2026-08-09', investedAmount: '10000', shares: '200' }],
       price: priced('50.00'),
     });
@@ -102,6 +110,8 @@ describe('computePosition', () => {
       stockId: 's1',
       symbol: 'SCC',
       nameTh: 'บริษัท ปูนซิเมนต์ไทย จำกัด (มหาชน)',
+      assetClass: 'thai_stock',
+      unit: 'share',
       transactions: [],
       price: priced('100.00'),
     });
@@ -119,6 +129,8 @@ describe('computePosition', () => {
         stockId: 's1',
         symbol: 'PTT',
         nameTh: 'บริษัท ปตท. จำกัด (มหาชน)',
+        assetClass: 'thai_stock',
+        unit: 'share',
         transactions: [{ purchaseDate: '2026-08-09', investedAmount: 'abc', shares: '200' }],
         price: null,
       }),
@@ -133,6 +145,8 @@ describe('computePortfolio', () => {
       stockId: 'stock-ptt',
       symbol: 'PTT',
       nameTh: 'บริษัท ปตท. จำกัด (มหาชน)',
+      assetClass: 'thai_stock',
+      unit: 'share',
       transactions: [{ purchaseDate: '2026-08-09', investedAmount: '20000', shares: '600' }],
       price: priced('35.00'),
     },

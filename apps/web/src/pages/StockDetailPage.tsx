@@ -1,5 +1,11 @@
 import { pricePerShare } from '@dcafolio/calculation';
-import { UNAVAILABLE, formatDate, formatMoney, formatShares } from '@dcafolio/shared';
+import {
+  UNAVAILABLE,
+  formatDate,
+  formatMoney,
+  formatShares,
+  priceDecimals,
+} from '@dcafolio/shared';
 import { Link, useParams } from 'react-router-dom';
 
 import { SignedMoney, SignedPercent } from '@/components/SignedValue';
@@ -61,11 +67,16 @@ export function StockDetailPage() {
     <section className="flex flex-col gap-5">
       <header>
         <h1 className="text-3xl font-semibold tracking-tight text-ink">{position.symbol}</h1>
-        <p className="mt-1 text-sm text-ink-muted">{position.nameTh}</p>
+        <p className="mt-1 text-sm text-ink-muted">
+          {position.nameTh}
+          <span className="ml-2 rounded-full bg-surface-sunken px-2 py-0.5 text-xs text-ink-muted">
+            {t(`assetClass.${position.assetClass}`)}
+          </span>
+        </p>
       </header>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Figure label={t('stock.shares')}>
+        <Figure label={t(`quantity.${position.unit}`)}>
           <span className="tnum text-ink">{formatShares(position.totalShares)}</span>
         </Figure>
         <Figure label={t('stock.totalInvested')}>
@@ -75,7 +86,9 @@ export function StockDetailPage() {
           <span className="tnum text-ink">{formatMoney(position.averageCost)}</span>
         </Figure>
         <Figure label={t('stock.currentPrice')}>
-          <span className="tnum text-ink">{formatMoney(position.currentPrice)}</span>
+          <span className="tnum text-ink">
+            {formatMoney(position.currentPrice, priceDecimals(position.assetClass))}
+          </span>
         </Figure>
         <Figure label={t('stock.currentValue')}>
           <span className="tnum text-ink">{formatMoney(position.currentValue)}</span>
@@ -122,10 +135,10 @@ export function StockDetailPage() {
               <span className="tnum text-ink-muted">{formatDate(purchase.purchaseDate)}</span>
               <span className="tnum text-ink">{formatMoney(purchase.investedAmount)}</span>
               <span className="tnum text-ink-muted">
-                {formatShares(purchase.shares)} {t('common.sharesUnit')}
+                {formatShares(purchase.shares)} {t(`unit.${position.unit}`)}
               </span>
               <span className="tnum text-ink-muted">
-                {t('purchase.perShare', {
+                {t(`per.${position.unit}`, {
                   value: formatMoney(pricePerShare(purchase.investedAmount, purchase.shares)),
                 })}
               </span>

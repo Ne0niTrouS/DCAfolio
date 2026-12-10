@@ -1,4 +1,4 @@
-import type { PriceStatus } from '@dcafolio/shared';
+import type { AssetClass, AssetUnit, PriceStatus } from '@dcafolio/shared';
 
 import { dcaPerMonth } from './dca';
 import { add, parseDecimal, roundMoney, roundShares } from './decimal';
@@ -31,6 +31,9 @@ export type PositionInput = {
   stockId: string;
   symbol: string;
   nameTh: string;
+  /** Carried through for display and allocation by class; no formula reads it. */
+  assetClass: AssetClass;
+  unit: AssetUnit;
   transactions: readonly PurchaseInput[];
   /** `null` when the market-data cache holds nothing for this stock. */
   price: PriceInput | null;
@@ -40,6 +43,8 @@ export type Position = {
   stockId: string;
   symbol: string;
   nameTh: string;
+  assetClass: AssetClass;
+  unit: AssetUnit;
   transactionCount: number;
   totalInvested: string;
   totalShares: string;
@@ -88,6 +93,8 @@ export function computePosition(input: PositionInput): Position {
     stockId: input.stockId,
     symbol: input.symbol,
     nameTh: input.nameTh,
+    assetClass: input.assetClass,
+    unit: input.unit,
     transactionCount: input.transactions.length,
     totalInvested,
     totalShares,

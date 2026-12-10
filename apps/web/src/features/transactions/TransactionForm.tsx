@@ -66,6 +66,10 @@ export function TransactionForm({
     [values.investedAmount, values.shares],
   );
 
+  // The quantity is asked for in the unit of the asset chosen: shares, fund
+  // units or baht-weight. Shares until something is chosen.
+  const unit = stocks.find((stock) => stock.id === values.stockId)?.unit ?? 'share';
+
   // Both the symbol and the Thai name are searchable: "ปตท" finds PTT.
   const stockOptions = useMemo<ComboBoxOption[]>(
     () => stocks.map((stock) => ({ value: stock.id, label: stock.symbol, hint: stock.nameTh })),
@@ -126,7 +130,7 @@ export function TransactionForm({
       />
 
       <TextField
-        label={t('purchase.sharesReceived')}
+        label={t(`received.${unit}`)}
         type="text"
         inputMode="decimal"
         placeholder="200"
@@ -140,7 +144,7 @@ export function TransactionForm({
         <span className="tnum text-base font-semibold text-accent-strong">
           {derivedPrice === null
             ? UNAVAILABLE
-            : t('purchase.perShare', { value: formatMoney(derivedPrice) })}
+            : t(`per.${unit}`, { value: formatMoney(derivedPrice) })}
         </span>
       </p>
 

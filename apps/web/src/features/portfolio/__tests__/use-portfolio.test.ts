@@ -8,6 +8,8 @@ const CPALL: Stock = {
   symbol: 'CPALL',
   nameTh: 'บริษัท ซีพี ออลล์ จำกัด (มหาชน)',
   market: 'SET',
+  assetClass: 'thai_stock',
+  unit: 'share',
   isActive: true,
 };
 
@@ -16,6 +18,8 @@ const PTT: Stock = {
   symbol: 'PTT',
   nameTh: 'บริษัท ปตท. จำกัด (มหาชน)',
   market: 'SET',
+  assetClass: 'thai_stock',
+  unit: 'share',
   isActive: true,
 };
 

@@ -5,9 +5,28 @@
 export const APP_NAME = 'DCAfolio';
 export const APP_CREDIT = 'NeOniTrouS';
 
-/** V1 is deliberately Thai SET only. Widening this is a scope change. */
-export const SUPPORTED_MARKETS = ['SET'] as const;
+/**
+ * The markets in scope for V2 (CLAUDE.md §3.4), mirrored by the
+ * `stocks_market_known` constraint. Widening this is a scope change.
+ */
+export const SUPPORTED_MARKETS = ['SET', 'FUND', 'GOLD'] as const;
 export type Market = (typeof SUPPORTED_MARKETS)[number];
+
+export const ASSET_CLASSES = ['thai_stock', 'mutual_fund', 'gold'] as const;
+export type AssetClass = (typeof ASSET_CLASSES)[number];
+
+/** What a quantity counts: shares of a stock, units of a fund, baht-weight of gold. */
+export const ASSET_UNITS = ['share', 'unit', 'baht_weight'] as const;
+export type AssetUnit = (typeof ASSET_UNITS)[number];
+
+/**
+ * Decimal places a unit price is shown with. A fund's NAV is published to four
+ * decimals and rounding it to two would hide real movement; everything else
+ * trades in satang.
+ */
+export function priceDecimals(assetClass: AssetClass): number {
+  return assetClass === 'mutual_fund' ? 4 : MONEY_DECIMALS;
+}
 
 export const CURRENCY_CODE = 'THB';
 export const CURRENCY_SYMBOL = '฿';

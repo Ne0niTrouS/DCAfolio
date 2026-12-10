@@ -29,6 +29,8 @@ const STOCKS: Stock[] = [
     symbol: 'CPALL',
     nameTh: 'บริษัท ซีพี ออลล์ จำกัด (มหาชน)',
     market: 'SET',
+    assetClass: 'thai_stock',
+    unit: 'share',
     isActive: true,
   },
 ];
@@ -62,7 +64,7 @@ describe('TransactionDialog', () => {
 
     await pickOption(phrase('purchase.stock'), /^CPALL/);
     await userEvent.type(screen.getByLabelText(phrase('purchase.investedAmount')), '12500');
-    await userEvent.type(screen.getByLabelText(phrase('purchase.sharesReceived')), '200');
+    await userEvent.type(screen.getByLabelText(phrase('received.share')), '200');
     await userEvent.click(screen.getByRole('button', { name: phrase('common.addPurchase') }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -106,7 +108,7 @@ describe('TransactionDialog', () => {
 
     await pickOption(phrase('purchase.stock'), /^CPALL/);
     await userEvent.type(screen.getByLabelText(phrase('purchase.investedAmount')), '12500');
-    await userEvent.type(screen.getByLabelText(phrase('purchase.sharesReceived')), '200');
+    await userEvent.type(screen.getByLabelText(phrase('received.share')), '200');
     await userEvent.click(screen.getByRole('button', { name: phrase('common.addPurchase') }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -133,7 +135,7 @@ describe('DeleteTransactionDialog', () => {
     expect(screen.getByText('CPALL')).toBeInTheDocument();
     expect(screen.getByText('09/08/2026')).toBeInTheDocument();
     expect(screen.getByText('฿12,500.00')).toBeInTheDocument();
-    expect(screen.getByText(`200 ${phrase('common.sharesUnit')}`)).toBeInTheDocument();
+    expect(screen.getByText(`200 ${phrase('unit.share')}`)).toBeInTheDocument();
     expect(screen.getByText('฿62.50')).toBeInTheDocument();
     expect(screen.getByText(phrase('purchase.deleteWarning'))).toBeInTheDocument();
   });

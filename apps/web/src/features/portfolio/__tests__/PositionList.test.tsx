@@ -13,6 +13,8 @@ function position(symbol: string, allocation: number): Position {
     stockId: `stock-${symbol}`,
     symbol,
     nameTh: `บริษัท ${symbol}`,
+    assetClass: 'thai_stock',
+    unit: 'share',
     totalInvested: '1000.00',
     totalShares: '100',
     averageCost: '10.00',
@@ -115,7 +117,9 @@ describe('PositionList', () => {
   it('offers no view-all button when everything is already listed', () => {
     list(3);
 
-    expect(screen.queryByRole('button', { name: /ดูทั้งหมด|View all/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /ดูทั้งหมด|View all/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('caps a long portfolio and says how many there are', () => {
@@ -158,5 +162,29 @@ describe('PositionList', () => {
     // exact figure with nowhere to appear.
     expect(rows().getByRole('link', { name: /SYM7/ })).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(6);
+  });
+});
+
+describe('PositionList units', () => {
+  it('states each holding in its own unit', () => {
+    const gold: Position = {
+      ...position('GOLD965', 60),
+      assetClass: 'gold',
+      unit: 'baht_weight',
+      totalShares: '2',
+    };
+    render(
+      <MemoryRouter>
+        <PositionList positions={[gold, position('PTT', 40)]} totalInvested="2000.00" />
+      </MemoryRouter>,
+    );
+
+    const items = within(screen.getByRole('list'));
+    expect(
+      items.getByText(`2 ${phrase('unit.baht_weight')}`, { exact: false }),
+    ).toBeInTheDocument();
+    expect(
+      items.getByText(`100 ${phrase('unit.share')}`, { exact: false }),
+    ).toBeInTheDocument();
   });
 });

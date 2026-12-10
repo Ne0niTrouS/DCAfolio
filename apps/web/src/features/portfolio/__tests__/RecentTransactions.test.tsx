@@ -22,6 +22,8 @@ function transaction(index: number): TransactionWithStock {
       symbol: 'CPALL',
       nameTh: 'บริษัท ซีพี ออลล์ จำกัด (มหาชน)',
       market: 'SET',
+      assetClass: 'thai_stock',
+      unit: 'share',
       isActive: true,
     },
   };
@@ -30,7 +32,9 @@ function transaction(index: number): TransactionWithStock {
 function list(count: number) {
   render(
     <MemoryRouter>
-      <RecentTransactions transactions={Array.from({ length: count }, (_, i) => transaction(i))} />
+      <RecentTransactions
+        transactions={Array.from({ length: count }, (_, i) => transaction(i))}
+      />
     </MemoryRouter>,
   );
   return within(screen.getByRole('table'));

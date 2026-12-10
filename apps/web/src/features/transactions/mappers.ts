@@ -1,4 +1,10 @@
-import type { Market, Stock, TransactionWithStock } from '@dcafolio/shared';
+import type {
+  AssetClass,
+  AssetUnit,
+  Market,
+  Stock,
+  TransactionWithStock,
+} from '@dcafolio/shared';
 
 /**
  * PostgREST serialises `numeric` as a JSON number, which would quietly round a
@@ -12,6 +18,8 @@ export type StockRow = {
   symbol: string;
   name_th: string;
   market: string;
+  asset_class: string;
+  unit: string;
   is_active: boolean;
 };
 
@@ -37,6 +45,9 @@ export function mapStock(row: StockRow): Stock {
     symbol: row.symbol,
     nameTh: row.name_th,
     market: row.market as Market,
+    // The database constrains both to the same lists the types name.
+    assetClass: row.asset_class as AssetClass,
+    unit: row.unit as AssetUnit,
     isActive: row.is_active,
   };
 }
@@ -45,6 +56,8 @@ const UNKNOWN_STOCK: Omit<Stock, 'id'> = {
   symbol: '—',
   nameTh: 'Unknown stock',
   market: 'SET',
+  assetClass: 'thai_stock',
+  unit: 'share',
   isActive: false,
 };
 

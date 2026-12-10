@@ -43,20 +43,38 @@ const STOCK_ROW = {
   symbol: 'CPALL',
   name_th: 'บริษัท ซีพี ออลล์ จำกัด (มหาชน)',
   market: 'SET',
+  asset_class: 'thai_stock',
+  unit: 'share',
   is_active: true,
 };
 
-function transactionRow(id: string, invested: string, shares: string, date: string) {
+const FUND_ROW = {
+  id: 'fund-1',
+  symbol: 'TESTFUND',
+  name_th: 'กองทุนเปิดทดสอบ',
+  market: 'FUND',
+  asset_class: 'mutual_fund',
+  unit: 'unit',
+  is_active: true,
+};
+
+function transactionRow(
+  id: string,
+  invested: string,
+  shares: string,
+  date: string,
+  stock: typeof STOCK_ROW = STOCK_ROW,
+) {
   return {
     id,
     user_id: 'user-1',
-    stock_id: 'stock-cpall',
+    stock_id: stock.id,
     purchase_date: date,
     invested_amount: invested,
     shares,
     created_at: `${date}T10:00:00.000Z`,
     updated_at: `${date}T10:00:00.000Z`,
-    stocks: STOCK_ROW,
+    stocks: stock,
   };
 }
 
@@ -114,9 +132,7 @@ describe('StockDetailPage', () => {
     expect(await screen.findByText(phrase('stock.purchaseHistory'))).toBeInTheDocument();
     expect(screen.getByText('09/06/2026')).toBeInTheDocument();
     expect(screen.getByText('09/07/2026')).toBeInTheDocument();
-    expect(screen.getAllByText(phrase('purchase.perShare', { value: '฿62.80' }))).toHaveLength(
-      2,
-    );
+    expect(screen.getAllByText(phrase('per.share', { value: '฿62.80' }))).toHaveLength(2);
   });
 
   it('names the provider, the day the price describes and when it was fetched', async () => {
@@ -131,6 +147,27 @@ describe('StockDetailPage', () => {
         }),
       ),
     ).toBeInTheDocument();
+  });
+
+  it('counts a fund in units and shows its NAV to four decimals', async () => {
+    state.transactions = [transactionRow('f1', '1000.00', '81.0005', '2026-12-01', FUND_ROW)];
+    state.prices = [
+      {
+        stock_id: 'fund-1',
+        symbol: 'TESTFUND',
+        price: '12.3456',
+        provider: 'sec',
+        captured_at: new Date().toISOString(),
+        price_date: TODAY,
+        is_stale: false,
+      },
+    ];
+    render('TESTFUND');
+
+    expect(await screen.findByText(phrase('quantity.unit'))).toBeInTheDocument();
+    expect(screen.getByText(phrase('assetClass.mutual_fund'))).toBeInTheDocument();
+    expect(screen.getByText('฿12.3456')).toBeInTheDocument();
+    expect(screen.getByText(`81.0005 ${phrase('unit.unit')}`)).toBeInTheDocument();
   });
 
   it('says so plainly when no purchase of that stock exists', async () => {

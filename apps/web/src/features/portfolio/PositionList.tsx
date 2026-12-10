@@ -117,7 +117,7 @@ export function PositionList({
 
                 <div className="mt-0.5 flex items-baseline justify-between gap-3 pl-4.5 text-sm">
                   <span className="text-ink-muted">
-                    {formatShares(position.totalShares)} {t('common.sharesUnit')}
+                    {formatShares(position.totalShares)} {t(`unit.${position.unit}`)}
                   </span>
                   <span className="tnum text-ink-muted">
                     {position.allocationPercent === null

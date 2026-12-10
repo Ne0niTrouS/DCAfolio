@@ -16,10 +16,10 @@ const TRANSACTION_SELECT = `
   shares::text,
   created_at,
   updated_at,
-  stocks ( id, symbol, name_th, market, is_active )
+  stocks ( id, symbol, name_th, market, asset_class, unit, is_active )
 `;
 
-const STOCK_SELECT = 'id, symbol, name_th, market, is_active';
+const STOCK_SELECT = 'id, symbol, name_th, market, asset_class, unit, is_active';
 
 export type TransactionFilters = {
   stockId?: string | undefined;

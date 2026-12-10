@@ -16,6 +16,8 @@ const STOCKS: Stock[] = [
     symbol: 'CPALL',
     nameTh: 'บริษัท ซีพี ออลล์ จำกัด (มหาชน)',
     market: 'SET',
+    assetClass: 'thai_stock',
+    unit: 'share',
     isActive: true,
   },
   {
@@ -23,6 +25,17 @@ const STOCKS: Stock[] = [
     symbol: 'PTT',
     nameTh: 'บริษัท ปตท. จำกัด (มหาชน)',
     market: 'SET',
+    assetClass: 'thai_stock',
+    unit: 'share',
+    isActive: true,
+  },
+  {
+    id: 'asset-gold',
+    symbol: 'GOLD965',
+    nameTh: 'ทองคำแท่ง 96.5%',
+    market: 'GOLD',
+    assetClass: 'gold',
+    unit: 'baht_weight',
     isActive: true,
   },
 ];
@@ -50,9 +63,25 @@ describe('TransactionForm', () => {
     expect(screen.getByLabelText(phrase('purchase.purchaseDate'))).toBeInTheDocument();
     expect(screen.getByLabelText(phrase('purchase.stock'))).toBeInTheDocument();
     expect(screen.getByLabelText(phrase('purchase.investedAmount'))).toBeInTheDocument();
-    expect(screen.getByLabelText(phrase('purchase.sharesReceived'))).toBeInTheDocument();
+    expect(screen.getByLabelText(phrase('received.share'))).toBeInTheDocument();
     // The user is never asked to type the purchase price.
     expect(screen.queryByLabelText(/price/i)).not.toBeInTheDocument();
+  });
+
+  it('asks for the quantity in the unit of the asset chosen', async () => {
+    setup();
+
+    await pickOption(phrase('purchase.stock'), /^GOLD965/);
+
+    expect(screen.getByLabelText(phrase('received.baht_weight'))).toBeInTheDocument();
+    expect(screen.queryByLabelText(phrase('received.share'))).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText(phrase('purchase.investedAmount')), '121000');
+    await userEvent.type(screen.getByLabelText(phrase('received.baht_weight')), '2');
+
+    expect(
+      screen.getByText(phrase('per.baht_weight', { value: '฿60,500.00' })),
+    ).toBeInTheDocument();
   });
 
   it('derives the price per share while the user types', async () => {
@@ -61,18 +90,16 @@ describe('TransactionForm', () => {
     expect(screen.getByText('—')).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText(phrase('purchase.investedAmount')), '12500');
-    await userEvent.type(screen.getByLabelText(phrase('purchase.sharesReceived')), '200');
+    await userEvent.type(screen.getByLabelText(phrase('received.share')), '200');
 
-    expect(
-      screen.getByText(phrase('purchase.perShare', { value: '฿62.50' })),
-    ).toBeInTheDocument();
+    expect(screen.getByText(phrase('per.share', { value: '฿62.50' }))).toBeInTheDocument();
   });
 
   it('shows no derived price until both fields are usable', async () => {
     setup();
 
     await userEvent.type(screen.getByLabelText(phrase('purchase.investedAmount')), '12500');
-    await userEvent.type(screen.getByLabelText(phrase('purchase.sharesReceived')), '0');
+    await userEvent.type(screen.getByLabelText(phrase('received.share')), '0');
 
     expect(screen.getByText('—')).toBeInTheDocument();
   });
@@ -88,7 +115,7 @@ describe('TransactionForm', () => {
     await userEvent.type(date, '2026-08-21');
     await pickOption(phrase('purchase.stock'), /^CPALL/);
     await userEvent.type(screen.getByLabelText(phrase('purchase.investedAmount')), '12500');
-    await userEvent.type(screen.getByLabelText(phrase('purchase.sharesReceived')), '200');
+    await userEvent.type(screen.getByLabelText(phrase('received.share')), '200');
     await userEvent.click(screen.getByRole('button', { name: phrase('common.addPurchase') }));
 
     expect(screen.getByText(phrase('validation.futureDate'))).toBeInTheDocument();
@@ -111,7 +138,7 @@ describe('TransactionForm', () => {
 
     await pickOption(phrase('purchase.stock'), /^CPALL/);
     await userEvent.type(screen.getByLabelText(phrase('purchase.investedAmount')), '12500');
-    await userEvent.type(screen.getByLabelText(phrase('purchase.sharesReceived')), '200');
+    await userEvent.type(screen.getByLabelText(phrase('received.share')), '200');
     await userEvent.click(screen.getByRole('button', { name: phrase('common.addPurchase') }));
 
     expect(onSubmit).toHaveBeenCalledWith({
@@ -136,10 +163,8 @@ describe('TransactionForm', () => {
     expect(screen.getByLabelText(phrase('purchase.purchaseDate'))).toHaveValue('2026-06-09');
     expect(screen.getByLabelText(phrase('purchase.stock'))).toHaveValue('PTT');
     expect(screen.getByLabelText(phrase('purchase.investedAmount'))).toHaveValue('20000');
-    expect(screen.getByLabelText(phrase('purchase.sharesReceived'))).toHaveValue('600');
-    expect(
-      screen.getByText(phrase('purchase.perShare', { value: '฿33.33' })),
-    ).toBeInTheDocument();
+    expect(screen.getByLabelText(phrase('received.share'))).toHaveValue('600');
+    expect(screen.getByText(phrase('per.share', { value: '฿33.33' }))).toBeInTheDocument();
   });
 
   it('cancels without submitting', async () => {

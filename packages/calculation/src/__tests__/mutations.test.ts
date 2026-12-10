@@ -26,6 +26,8 @@ function portfolioFor(transactions: PurchaseInput[]) {
     stockId: 'stock-cpall',
     symbol: 'CPALL',
     nameTh: 'บริษัท ซีพี ออลล์ จำกัด (มหาชน)',
+    assetClass: 'thai_stock',
+    unit: 'share',
     transactions,
     price: PRICE,
   };

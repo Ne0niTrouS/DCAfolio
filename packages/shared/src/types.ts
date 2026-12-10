@@ -1,4 +1,4 @@
-import type { Market } from './constants';
+import type { AssetClass, AssetUnit, Market } from './constants';
 
 /**
  * Domain types shared by the web app, the calculation engine and any future
@@ -11,6 +11,8 @@ export type Stock = {
   symbol: string;
   nameTh: string;
   market: Market;
+  assetClass: AssetClass;
+  unit: AssetUnit;
   isActive: boolean;
 };
 

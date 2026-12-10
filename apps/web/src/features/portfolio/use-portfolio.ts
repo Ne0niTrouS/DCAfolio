@@ -27,6 +27,8 @@ export function toPositionInputs(
         stockId: transaction.stockId,
         symbol: transaction.stock.symbol,
         nameTh: transaction.stock.nameTh,
+        assetClass: transaction.stock.assetClass,
+        unit: transaction.stock.unit,
         transactions: [],
         price:
           price && price.status !== 'missing'

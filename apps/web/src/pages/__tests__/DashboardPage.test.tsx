@@ -43,6 +43,8 @@ const STOCK_ROW = {
   symbol: 'CPALL',
   name_th: 'บริษัท ซีพี ออลล์ จำกัด (มหาชน)',
   market: 'SET',
+  asset_class: 'thai_stock',
+  unit: 'share',
   is_active: true,
 };
 
