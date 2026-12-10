@@ -82,7 +82,28 @@ describe('parseQuote', () => {
       price: '40.25',
       provider: 'yahoo',
       capturedAt: NOW.toISOString(),
+      priceDate: '2026-08-27',
     });
+  });
+
+  it('dates the price by the Bangkok day it last traded, not the day it was fetched', () => {
+    // 1_787_745_600 is 2026-08-26 12:00 UTC, 19:00 in Bangkok: Wednesday's
+    // close, fetched on Thursday morning, is Wednesday's price.
+    const wednesday = payload({
+      currency: 'THB',
+      regularMarketPrice: 40.25,
+      regularMarketTime: 1_787_745_600,
+    });
+
+    expect(parseQuote('PTT', wednesday, NOW)?.priceDate).toBe('2026-08-26');
+  });
+
+  it('refuses a price it cannot date', () => {
+    // An undated price cannot be filed under a day, and filing it under today
+    // would pass an old close off as a new one.
+    const undated = payload({ currency: 'THB', regularMarketPrice: 40.25 });
+
+    expect(parseQuote('PTT', undated, NOW)).toBeNull();
   });
 
   it('stamps when DCAfolio captured it, not when the exchange traded it', () => {
@@ -117,7 +138,11 @@ describe('parseQuote', () => {
     ['not a number', 'forty'],
     ['not finite', Number.NaN],
   ])('refuses a %s price', (_label, price) => {
-    const broken = payload({ currency: 'THB', regularMarketPrice: price });
+    const broken = payload({
+      currency: 'THB',
+      regularMarketPrice: price,
+      regularMarketTime: OPEN_AT,
+    });
 
     expect(parseQuote('PTT', broken, NOW)).toBeNull();
   });

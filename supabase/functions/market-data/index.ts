@@ -5,9 +5,11 @@
 // browser call would put the reader's own IP and a CORS wall in the way. This
 // function is the only writer of public.market_prices.
 //
-// Failure path (design.md section 9.4): when the provider cannot supply a
-// quote, the last successful price is re-published with is_stale = true, so the
-// dashboard keeps working and the UI can say plainly that the number is cached.
+// One price per stock, price date and source (migration 0008): a second sync
+// on the same day updates that day's row. When the provider cannot supply a
+// quote, or supplies one too far from the last to be believed, nothing is
+// written: the previous price stays, the app judges it stale by its own date,
+// and the run is recorded in price_sync_logs with what failed and why.
 //
 // Provider selection is the MARKET_DATA_PROVIDER secret: `yahoo` for real SET
 // prices, `mock` for obviously synthetic ones. See
@@ -26,6 +28,13 @@ import {
   type MarketState,
   type Quote,
 } from '../_shared/yahoo.ts';
+import {
+  bangkokDate,
+  describeFailures,
+  priceIsPlausible,
+  syncStatus,
+  type PriceFailure,
+} from '../_shared/prices.ts';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -69,10 +78,18 @@ function syntheticPrice(symbol: string): string {
 const mockProvider: MarketDataProvider = {
   id: 'mock',
   getQuotes(symbols) {
-    const capturedAt = new Date().toISOString();
+    const now = new Date();
+    const capturedAt = now.toISOString();
+    const priceDate = bangkokDate(now) ?? capturedAt.slice(0, 10);
     const quotes: Record<string, Quote | null> = {};
     for (const symbol of symbols) {
-      quotes[symbol] = { symbol, price: syntheticPrice(symbol), provider: 'mock', capturedAt };
+      quotes[symbol] = {
+        symbol,
+        price: syntheticPrice(symbol),
+        provider: 'mock',
+        capturedAt,
+        priceDate,
+      };
     }
     // A mock cannot know whether the SET is open, and guessing would be a lie.
     return Promise.resolve({ quotes, marketState: 'unknown' });
@@ -270,16 +287,18 @@ async function handle(request: Request): Promise<Response> {
 
   // Cooldown: the refresh button is one click, but a reload loop is no clicks
   // at all. Without this the provider sees a request per press of F5.
-  const { data: newest } = await supabase
-    .from('market_prices')
-    .select('captured_at')
-    .in('stock_id', [...stocks.values()])
-    .order('captured_at', { ascending: false })
+  // The cooldown counts from the last run, logged whether or not it worked:
+  // a failed sync writes no price, so counting from prices would let a broken
+  // provider be retried on every click.
+  const { data: lastRun } = await supabase
+    .from('price_sync_logs')
+    .select('started_at')
+    .order('started_at', { ascending: false })
     .limit(1)
     .maybeSingle();
 
   const waitMinutes = cooldownRemainingMinutes(
-    newest ? String(newest.captured_at) : null,
+    lastRun ? String(lastRun.started_at) : null,
     new Date(),
   );
 
@@ -297,6 +316,25 @@ async function handle(request: Request): Promise<Response> {
     );
   }
 
+  const { data: logRow, error: logError } = await supabase
+    .from('price_sync_logs')
+    .insert({ provider: providerId, status: 'running', total_assets: stocks.size })
+    .select('id')
+    .single();
+
+  if (logError || !logRow) {
+    console.error('Opening the sync log failed:', logError);
+    return json({ error: 'error.databaseUnavailable', stage: 'write-log' }, 500);
+  }
+
+  const finishLog = async (fields: Record<string, unknown>) => {
+    const { error } = await supabase
+      .from('price_sync_logs')
+      .update({ ...fields, completed_at: new Date().toISOString() })
+      .eq('id', logRow.id);
+    if (error) console.error('Closing the sync log failed:', error);
+  };
+
   const provider = resolveProvider(providerId);
 
   let batch: Batch = { quotes: {}, marketState: 'unknown' };
@@ -308,9 +346,19 @@ async function handle(request: Request): Promise<Response> {
     console.error('Market data provider failed:', error);
   }
 
-  // A provider that answered nothing usable has failed, whether or not it threw.
   if (!providerFailed && Object.values(batch.quotes).every((quote) => quote === null)) {
     providerFailed = true;
+  }
+
+  // The previous price of each held stock, to judge the new one against.
+  const { data: previousRows } = await supabase
+    .from('latest_market_prices')
+    .select('stock_id, price')
+    .in('stock_id', [...stocks.values()]);
+
+  const previousPrice = new Map<string, string>();
+  for (const row of previousRows ?? []) {
+    previousPrice.set(String(row.stock_id), String(row.price));
   }
 
   const rows: {
@@ -318,62 +366,70 @@ async function handle(request: Request): Promise<Response> {
     price: string;
     provider: string;
     captured_at: string;
+    price_date: string;
     is_stale: boolean;
   }[] = [];
-  const stale: string[] = [];
+  const failures: PriceFailure[] = [];
 
   for (const [symbol, stockId] of stocks) {
     const quote = providerFailed ? null : batch.quotes[symbol];
 
-    if (quote) {
-      // Live from the provider, so not stale — including a close read after
-      // the market shut, which is the latest price there is. Whether it is
-      // still current later is judged by its date when the app reads it.
-      rows.push({
-        stock_id: stockId,
-        price: quote.price,
-        provider: quote.provider,
-        captured_at: quote.capturedAt,
-        is_stale: false,
-      });
+    // No quote, no row. The previous price stays where it is and is judged
+    // stale by its own date; copying it forward would pass yesterday's price
+    // off as today's.
+    if (!quote) {
+      failures.push({ symbol, reason: 'no-quote' });
       continue;
     }
 
-    // Re-publish the last successful price, marked stale, so the dashboard
-    // still has a number and the UI can say it is cached.
-    const { data: previous } = await supabase
-      .from('market_prices')
-      .select('price, provider')
-      .eq('stock_id', stockId)
-      .order('captured_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (previous) {
-      rows.push({
-        stock_id: stockId,
-        price: String(previous.price),
-        provider: String(previous.provider),
-        captured_at: new Date().toISOString(),
-        is_stale: true,
-      });
-      stale.push(symbol);
+    const previous = previousPrice.get(stockId) ?? null;
+    if (!priceIsPlausible(quote.price, previous)) {
+      console.warn(`Rejected ${symbol} at ${quote.price} against ${previous}`);
+      failures.push({ symbol, reason: 'implausible', price: quote.price, previous: previous ?? '' });
+      continue;
     }
+
+    rows.push({
+      stock_id: stockId,
+      price: quote.price,
+      provider: quote.provider,
+      captured_at: quote.capturedAt,
+      price_date: quote.priceDate,
+      is_stale: false,
+    });
   }
 
   if (rows.length > 0) {
-    const { error: insertError } = await supabase.from('market_prices').insert(rows);
-    if (insertError) {
-      console.error('Writing the price cache failed:', insertError);
+    // A second sync on the same day updates that day's row.
+    const { error: writeError } = await supabase
+      .from('market_prices')
+      .upsert(rows, { onConflict: 'stock_id,price_date,provider' });
+
+    if (writeError) {
+      console.error('Writing prices failed:', writeError);
+      await finishLog({
+        status: 'failed',
+        success_count: 0,
+        failed_count: stocks.size,
+        error_message: 'Writing prices failed',
+      });
       return json({ error: 'error.databaseUnavailable', stage: 'write-prices' }, 500);
     }
   }
 
+  await finishLog({
+    status: syncStatus(stocks.size, rows.length),
+    success_count: rows.length,
+    failed_count: failures.length,
+    error_message: describeFailures(failures),
+  });
+
   return json(
     {
       provider: providerId,
-      captured: rows.length - stale.length,
-      stale: stale.length,
+      captured: rows.length,
+      // Held assets that were not updated; their previous price stays in place.
+      stale: failures.length,
       marketState: batch.marketState,
       providerFailed,
       cooldownMinutes: SYNC_COOLDOWN_MINUTES,

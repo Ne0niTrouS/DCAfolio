@@ -116,7 +116,7 @@ create table if not exists public.price_sync_logs (
   failed_count  integer not null default 0,
   error_message text,
   constraint price_sync_logs_status_known
-    check (status in ('running', 'success', 'partial', 'failed', 'skipped')),
+    check (status in ('running', 'success', 'partial', 'failed')),
   constraint price_sync_logs_counts_non_negative
     check (total_assets >= 0 and success_count >= 0 and failed_count >= 0),
   constraint price_sync_logs_provider_not_blank check (length(btrim(provider)) > 0)
