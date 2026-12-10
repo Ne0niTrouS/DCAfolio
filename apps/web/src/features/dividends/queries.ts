@@ -2,6 +2,7 @@ import type { DividendWithStock } from '@dcafolio/shared';
 import { useQuery } from '@tanstack/react-query';
 
 import { mapStock, type StockRow } from '@/features/transactions/mappers';
+import type { TransactionFilters } from '@/features/transactions/queries';
 import { queryKeys } from '@/lib/query-client';
 import { supabase } from '@/lib/supabase';
 
@@ -47,13 +48,22 @@ export function mapDividend(row: DividendRow): DividendWithStock | null {
   };
 }
 
-export async function fetchDividends(): Promise<DividendWithStock[]> {
-  // RLS scopes the rows to the signed-in user; nothing is filtered here.
-  const { data, error } = await supabase
+/** The same narrowing as purchases, applied to the pay date. */
+export async function fetchDividends(
+  filters: TransactionFilters = {},
+): Promise<DividendWithStock[]> {
+  let query = supabase
     .from('dividends')
     .select(DIVIDEND_SELECT)
     .order('pay_date', { ascending: false })
     .order('created_at', { ascending: false });
+
+  // RLS already scopes rows to the signed-in user; these are only user filters.
+  if (filters.stockId) query = query.eq('stock_id', filters.stockId);
+  if (filters.from) query = query.gte('pay_date', filters.from);
+  if (filters.to) query = query.lte('pay_date', filters.to);
+
+  const { data, error } = await query;
 
   if (error) throw error;
   return (data as unknown as DividendRow[])
@@ -62,5 +72,5 @@ export async function fetchDividends(): Promise<DividendWithStock[]> {
 }
 
 export function useDividends() {
-  return useQuery({ queryKey: queryKeys.dividends, queryFn: fetchDividends });
+  return useQuery({ queryKey: queryKeys.dividends, queryFn: () => fetchDividends() });
 }

@@ -5,12 +5,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   fetchTransactions: vi.fn(),
+  fetchDividends: vi.fn(async () => [{ id: 'd1' }]),
   downloadBlob: vi.fn(),
   xlsxBlob: vi.fn(async () => new Blob(['xlsx'])),
 }));
 
 vi.mock('@/features/transactions/queries', () => ({
   fetchTransactions: mocks.fetchTransactions,
+}));
+vi.mock('@/features/dividends/queries', () => ({
+  fetchDividends: mocks.fetchDividends,
 }));
 vi.mock('@/lib/download', () => ({ downloadBlob: mocks.downloadBlob }));
 vi.mock('../xlsx', () => ({ xlsxBlob: mocks.xlsxBlob }));
@@ -118,7 +122,13 @@ describe('ExportForm', () => {
       from: undefined,
       to: undefined,
     });
-    expect(mocks.xlsxBlob).toHaveBeenCalledWith([TRANSACTION]);
+    // The workbook carries the dividends for the same asset and period.
+    expect(mocks.fetchDividends).toHaveBeenCalledWith({
+      stockId: undefined,
+      from: undefined,
+      to: undefined,
+    });
+    expect(mocks.xlsxBlob).toHaveBeenCalledWith([TRANSACTION], [{ id: 'd1' }]);
     expect(mocks.downloadBlob.mock.calls[0]?.[1]).toBe('dcafolio_all_all-time.xlsx');
   });
 

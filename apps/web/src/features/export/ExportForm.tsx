@@ -5,6 +5,7 @@ import { Alert } from '@/components/Alert';
 import { Button } from '@/components/Button';
 import { ComboBox, type ComboBoxOption } from '@/components/ComboBox';
 import { SelectField } from '@/components/SelectField';
+import { fetchDividends } from '@/features/dividends/queries';
 import { fetchTransactions } from '@/features/transactions/queries';
 import type { TranslationKey } from '@/i18n/en';
 import { useT } from '@/i18n/use-language';
@@ -83,8 +84,12 @@ export function ExportForm({ stocks, currentYear }: { stocks: Stock[]; currentYe
         return;
       }
 
+      // CSV is one table of purchases. The workbook adds a Dividends sheet,
+      // narrowed to the same asset and period by pay date.
       const blob =
-        selection.format === 'csv' ? csvBlob(transactions) : await xlsxBlob(transactions);
+        selection.format === 'csv'
+          ? csvBlob(transactions)
+          : await xlsxBlob(transactions, await fetchDividends(filtersFor(selection)));
 
       downloadBlob(blob, fileNameFor(selection, stocks));
     } catch (error) {
