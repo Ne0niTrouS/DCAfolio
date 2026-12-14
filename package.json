@@ -34,19 +34,20 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.5",
     "@eslint/js": "^10.0.1",
+    "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
     "@types/node": "^22.20.1",
-    "@vitest/coverage-v8": "^4.1.11",
-    "eslint": "^10.8.1",
+    "@vitest/coverage-v8": "^4.1.12",
+    "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.0",
     "eslint-plugin-react-refresh": "^0.5.4",
     "globals": "^17.11.0",
     "jsdom": "^30.0.1",
     "prettier": "^3.9.6",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.67.0",
-    "vitest": "^4.1.11"
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^4.1.12"
   }
 }
