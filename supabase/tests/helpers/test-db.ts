@@ -74,6 +74,7 @@ export const MIGRATIONS = [
   '0012_one_running_sync.sql',
   '0013_exact_grants.sql',
   '0014_seed_funds.sql',
+  '0015_scbam_nav.sql',
 ];
 
 export function migrationPath(migration: string): string {

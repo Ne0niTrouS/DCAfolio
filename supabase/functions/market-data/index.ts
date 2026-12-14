@@ -37,12 +37,14 @@ import {
   daysBefore,
   describeFailures,
   maxChangeFor,
+  newerQuote,
   priceInRange,
   priceIsPlausible,
   syncStatus,
   type PriceFailure,
 } from '../_shared/prices.ts';
 import { GOLD_PRICE_URL, GOLD_PROVIDER_ID, parseGoldQuote } from '../_shared/gold.ts';
+import { navFileUrl, parseScbamNav, SCBAM_PROVIDER_ID } from '../_shared/scbam.ts';
 import {
   NAV_LOOKBACK_DAYS,
   navUrl,
@@ -199,6 +201,8 @@ type HeldAsset = {
   symbol: string;
   assetClass: string;
   providerSymbol: string | null;
+  /** SCBAM NAV file code, for a fund read from SCBAM's site as well. */
+  amcNavCode: string | null;
 };
 
 type ClassResult = {
@@ -235,61 +239,103 @@ async function fetchGold(assets: HeldAsset[], now: Date): Promise<ClassResult> {
   return { quotes, notConfigured: [], providers: [GOLD_PROVIDER_ID] };
 }
 
+/** One fund's NAV from the SEC Open API, or null with the reason logged. */
+async function fetchSecNav(
+  asset: HeldAsset,
+  key: string,
+  start: string,
+  today: string,
+  now: Date,
+): Promise<Quote | null> {
+  const fund = parseFundSymbol(asset.providerSymbol);
+  if (!fund) {
+    console.warn(`${asset.symbol} has no usable SEC proj_id`);
+    return null;
+  }
+
+  try {
+    const response = await fetch(navUrl(fund.projId, fund.fundClass, start, today), {
+      headers: { [SEC_KEY_HEADER]: key, Accept: 'application/json' },
+      signal: AbortSignal.timeout(10_000),
+    });
+    // 204 is how the SEC says "no NAV in that window" — an empty body, not
+    // JSON. It means no price, not a failure worth a warning.
+    if (response.status === 204) return null;
+    if (!response.ok) {
+      console.warn(`SEC returned ${response.status} for ${asset.symbol}`);
+      return null;
+    }
+    return parseNavQuote(asset.symbol, fund.fundClass, await response.json(), now);
+  } catch (error) {
+    console.warn(`SEC request failed for ${asset.symbol}:`, error);
+    return null;
+  }
+}
+
 /**
- * Mutual funds: NAV per unit from the SEC Open API, one request per fund over
- * a short window of NAV dates, since NAV is published a business day late.
+ * One fund's NAV from SCBAM's own NAV file, or null. See context.md §8.5 for
+ * the risk this source carries; the SEC's price stands whenever it fails.
+ */
+async function fetchScbamNav(asset: HeldAsset, now: Date): Promise<Quote | null> {
+  const url = navFileUrl(asset.amcNavCode);
+  // The file names its class in every row, and the class is the SEC's; a fund
+  // without both is not read from here.
+  const fundClass = parseFundSymbol(asset.providerSymbol)?.fundClass ?? null;
+  if (!url || !fundClass) return null;
+
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      console.warn(`SCBAM returned ${response.status} for ${asset.symbol}`);
+      return null;
+    }
+    return parseScbamNav(asset.symbol, fundClass, await response.json(), now);
+  } catch (error) {
+    console.warn(`SCBAM request failed for ${asset.symbol}:`, error);
+    return null;
+  }
+}
+
+/**
+ * Mutual funds: NAV per unit from the SEC Open API and, for SCBAM funds, from
+ * SCBAM's own site, which publishes the same NAV a day or more sooner. The
+ * later NAV date wins; on the same date the SEC, as the official source, does.
  */
 async function fetchFunds(assets: HeldAsset[], now: Date): Promise<ClassResult> {
   const quotes: Record<string, Quote | null> = {};
   const key = Deno.env.get('SEC_API_KEY')?.trim();
-
-  // Without a key the SEC answers 401 to everything. Saying so names the fix;
-  // "no quote" would send the reader looking at the fund.
-  if (!key) {
-    for (const asset of assets) quotes[asset.symbol] = null;
-    return { quotes, notConfigured: assets.map((asset) => asset.symbol), providers: [] };
-  }
-
   const today = bangkokDate(now) ?? now.toISOString().slice(0, 10);
   const start = daysBefore(today, NAV_LOOKBACK_DAYS);
 
+  const notConfigured: string[] = [];
+  const providers = new Set<string>();
+
   await mapWithLimit(assets, 2, async (asset) => {
-    const fund = parseFundSymbol(asset.providerSymbol);
-    if (!fund) {
-      console.warn(`${asset.symbol} has no usable SEC proj_id`);
+    const hasScbam = navFileUrl(asset.amcNavCode) !== null;
+
+    // Without a key the SEC answers 401 to everything. A fund with no other
+    // source says so, which names the fix; "no quote" would send the reader
+    // looking at the fund.
+    if (!key && !hasScbam) {
+      notConfigured.push(asset.symbol);
       quotes[asset.symbol] = null;
       return;
     }
 
-    try {
-      const response = await fetch(navUrl(fund.projId, fund.fundClass, start, today), {
-        headers: { [SEC_KEY_HEADER]: key, Accept: 'application/json' },
-        signal: AbortSignal.timeout(10_000),
-      });
-      // 204 is how the SEC says "no NAV in that window" — an empty body, not
-      // JSON. It means no price, not a failure worth a warning.
-      if (response.status === 204) {
-        quotes[asset.symbol] = null;
-        return;
-      }
-      if (!response.ok) {
-        console.warn(`SEC returned ${response.status} for ${asset.symbol}`);
-        quotes[asset.symbol] = null;
-        return;
-      }
-      quotes[asset.symbol] = parseNavQuote(
-        asset.symbol,
-        fund.fundClass,
-        await response.json(),
-        now,
-      );
-    } catch (error) {
-      console.warn(`SEC request failed for ${asset.symbol}:`, error);
-      quotes[asset.symbol] = null;
-    }
+    if (key) providers.add(SEC_PROVIDER_ID);
+    if (hasScbam) providers.add(SCBAM_PROVIDER_ID);
+
+    const [sec, scbam] = await Promise.all([
+      key ? fetchSecNav(asset, key, start, today, now) : Promise.resolve(null),
+      hasScbam ? fetchScbamNav(asset, now) : Promise.resolve(null),
+    ]);
+    quotes[asset.symbol] = newerQuote(sec, scbam);
   });
 
-  return { quotes, notConfigured: [], providers: [SEC_PROVIDER_ID] };
+  return { quotes, notConfigured, providers: [...providers] };
 }
 
 function resolveProvider(id: string): MarketDataProvider {
@@ -342,7 +388,7 @@ async function handle(request: Request): Promise<Response> {
     held = await fetchAll((from, to) =>
       supabase
         .from('transactions')
-        .select('stock_id, stocks ( id, symbol, asset_class, provider_symbol )')
+        .select('stock_id, stocks ( id, symbol, asset_class, provider_symbol, amc_nav_code )')
         .order('id', { ascending: true })
         .range(from, to),
     );
@@ -356,7 +402,13 @@ async function handle(request: Request): Promise<Response> {
   }
 
   type HeldRow = {
-    stocks: { id: string; symbol: string; asset_class: string; provider_symbol: string | null } | null;
+    stocks: {
+      id: string;
+      symbol: string;
+      asset_class: string;
+      provider_symbol: string | null;
+      amc_nav_code: string | null;
+    } | null;
   };
 
   // Without generated schema types supabase-js infers an embedded table as a
@@ -370,6 +422,7 @@ async function handle(request: Request): Promise<Response> {
         symbol: stock.symbol,
         assetClass: stock.asset_class,
         providerSymbol: stock.provider_symbol,
+        amcNavCode: stock.amc_nav_code,
       });
     }
   }

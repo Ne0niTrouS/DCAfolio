@@ -120,6 +120,10 @@ describe('providerLabel', () => {
     expect(providerLabel('yahoo')).toBe('Yahoo Finance');
   });
 
+  it('names the fund house a NAV came from', () => {
+    expect(providerLabel('scbam')).toBe('SCBAM');
+  });
+
   it('shows an unknown source rather than hiding it', () => {
     expect(providerLabel('some-new-feed')).toBe('some-new-feed');
   });

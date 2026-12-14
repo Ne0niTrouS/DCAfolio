@@ -1,0 +1,82 @@
+[
+ {
+  "AsOfDate": "/Date(1795539600000)/",
+  "Portfolio": "SCBNDQ(A)",
+  "NAV_U": 14.7345,
+  "NAV": 5707972049.69,
+  "Bid": 14.7301,
+  "Offer": 14.739
+ },
+ {
+  "AsOfDate": "/Date(1795626000000)/",
+  "Portfolio": "SCBNDQ(A)",
+  "NAV_U": 14.7301,
+  "NAV": 5710801382.33,
+  "Bid": 0.0,
+  "Offer": 0.0
+ },
+ {
+  "AsOfDate": "/Date(1795712400000)/",
+  "Portfolio": "SCBNDQ(A)",
+  "NAV_U": 15.1254,
+  "NAV": 5864076375.49,
+  "Bid": 15.1209,
+  "Offer": 15.13
+ },
+ {
+  "AsOfDate": "/Date(1795971600000)/",
+  "Portfolio": "SCBNDQ(A)",
+  "NAV_U": 15.2801,
+  "NAV": 5938102119.62,
+  "Bid": 15.2755,
+  "Offer": 15.2848
+ },
+ {
+  "AsOfDate": "/Date(1796058000000)/",
+  "Portfolio": "SCBNDQ(A)",
+  "NAV_U": 15.5595,
+  "NAV": 6069985785.09,
+  "Bid": 15.5548,
+  "Offer": 15.5643
+ },
+ {
+  "AsOfDate": "/Date(1796144400000)/",
+  "Portfolio": "SCBNDQ(A)",
+  "NAV_U": 15.4761,
+  "NAV": 6057725441.81,
+  "Bid": 15.4715,
+  "Offer": 15.4808
+ },
+ {
+  "AsOfDate": "/Date(1796230800000)/",
+  "Portfolio": "SCBNDQ(A)",
+  "NAV_U": 15.6144,
+  "NAV": 6113411981.36,
+  "Bid": 15.6097,
+  "Offer": 15.6192
+ },
+ {
+  "AsOfDate": "/Date(1796317200000)/",
+  "Portfolio": "SCBNDQ(A)",
+  "NAV_U": 15.1989,
+  "NAV": 5956807556.96,
+  "Bid": 15.1943,
+  "Offer": 15.2036
+ },
+ {
+  "AsOfDate": "/Date(1796662800000)/",
+  "Portfolio": "SCBNDQ(A)",
+  "NAV_U": 15.0777,
+  "NAV": 5839587799.65,
+  "Bid": 15.0732,
+  "Offer": 15.0823
+ },
+ {
+  "AsOfDate": "/Date(1796749200000)/",
+  "Portfolio": "SCBNDQ(A)",
+  "NAV_U": 15.1716,
+  "NAV": 5882824099.88,
+  "Bid": 15.167,
+  "Offer": 15.1763
+ }
+]
