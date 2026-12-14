@@ -49,6 +49,7 @@ npm run build     # when the phase touched apps/web
 | 26 | V2 — Password change only from a reset link; 12-character minimum | ✅ Complete (not deployed) |
 | 27 | V2 — Recovery decided from the signed token | ✅ Complete (not deployed; amr assumption to confirm live) |
 | 28 | V2 — Mutual funds live (SEC adapter checked with a key; SCBS&P500A, SCBNDQ(A)) | ✅ Complete (not deployed) |
+| 29 | V2 — Fund staleness matched to the SEC's publishing delay | ✅ Complete (not deployed) |
 
 ---
 
@@ -1234,4 +1235,12 @@ The owner obtained an SEC subscription key; the adapter was checked against the 
 **Outcome (verified 2026-12-10)**: typecheck ✅ · lint ✅ · 759 tests across 74 files ✅ · build ✅.
 **Known**: the SEC feed was fifteen days behind on 2026-12-10, so both funds will read as out of
 date until it catches up. **Not verified**: the deployed `market-data` with `SEC_API_KEY` set.
+
+## PHASE 29 — Fund Staleness
+
+On Monday 2026-12-14 the SEC feed had caught up, and its newest SCBS&P500A NAV was dated
+2026-12-08 (published 2026-12-11; 2026-12-10 was a public holiday). With a two-business-day
+allowance that NAV read as out of date although no newer one existed. `FUND_MAX_LAG_BUSINESS_DAYS`
+is now 4; stocks and gold stay at 1. **Tests**: `use-latest-prices.test.ts` (that Monday's case
+failed before the change).
 
