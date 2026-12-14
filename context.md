@@ -235,6 +235,25 @@ business day's price should exist and does not. Each asset class has its own all
   forward under a newer date.
 - Market data must never block the rest of the project.
 
+### 8.5 Accepted risk: SCBAM's own NAV file
+
+Accepted by the owner on **2026-12-14**, on the same footing as §8.2.
+
+- The SEC publishes a fund's NAV a day or more after the fund house does. On 2026-12-14 the
+  SEC's newest SCBS&P500A NAV was dated 2026-12-08; `scbam.com` and the SCB app already showed
+  2026-12-09.
+- `www.scbam.com/funddata/navinc/NAVINC_<code>.json` is the file the site loads to draw its own
+  fund pages: JSON, no key, full NAV history. It is not offered as an API, so it can change or
+  disappear without notice.
+- SCBAM's terms of use forbid using, reproducing, downloading or publishing its content **for
+  commercial purposes** without written permission. Reading the NAV of funds the owner holds,
+  for a private single-user tracker, is weighed and accepted as a risk; **DCAfolio never
+  republishes it.**
+- It is a second source, never the only one: the SEC is still asked, the later NAV date wins,
+  and on the same date the SEC does. If the file fails, the SEC's price stands.
+- Only SCBAM funds, marked by `stocks.amc_nav_code`. The same limits as §8.1 apply: server-side
+  only, held assets only, never fabricated.
+
 ## 9. Security Principle
 
 - Row Level Security is mandatory and covers SELECT / INSERT / UPDATE / DELETE.

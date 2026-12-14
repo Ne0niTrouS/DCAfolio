@@ -89,7 +89,9 @@ In scope for V2:
 - **Asset classes**, all priced in THB:
   - Thai SET stocks — closing price from Yahoo Finance (accepted risk, `context.md` §8.1).
   - Thai mutual funds — NAV per unit from the SEC Open API (`api.sec.or.th`, official, needs a
-    subscription key held as an Edge Function secret).
+    subscription key held as an Edge Function secret), and for SCBAM funds also from the NAV file
+    on `scbam.com`, which is a day or more sooner (accepted risk, `context.md` §8.5, approved
+    2026-12-14). The later NAV date wins.
   - Gold bar 96.5% — held in **baht-weight (บาททองคำ)**, valued at the **Gold Traders
     Association buying price** (`BidAssociation`) read from Hua Seng Heng's price API
     (accepted risk, `context.md` §8.2).

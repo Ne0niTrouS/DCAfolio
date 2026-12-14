@@ -227,6 +227,22 @@ Against the criteria: available ✅, free ✅, key understood ✅ (none), no HTM
 (`context.md` §8.2): server-side only, held assets only, once a day, never republished, with
 manual entry as the fallback.
 
+## Appendix: SCBAM NAV file (Phase 31)
+
+Measured **2026-12-14** with `curl` from a cloud session.
+
+| Question | Result |
+| --- | --- |
+| Is there an API? | No documented one. The site's pages are static; `assets/common.js` loads JSON from `funddata/`. Per fund: `GET https://www.scbam.com/funddata/navinc/NAVINC_<code>.json` → `200 application/json`, where `<code>` is the class name without `&` (`SCBSP500A`, `SCBNDQ(A)`). |
+| Key or `User-Agent` needed? | Neither. |
+| What does it carry? | Every NAV day since the class began (1,293 rows for SCBS&P500A): `AsOfDate` (`/Date(<epoch ms>)/`, Bangkok midnight), `Portfolio` (class name), `NAV_U` (NAV per unit), `NAV` (net assets), `Bid`, `Offer`. |
+| How fresh? | Newest row 2026-12-09 on 2026-12-14 (the SEC: 2026-12-08). `Last-Modified` 04:02 Bangkok time. `NAV_U` 36.2868 matched the SCB app's value for 689.5644 units exactly. |
+| Terms | Use, reproduction, download or publication **for commercial purposes** needs written permission. |
+
+Against the criteria: available ✅, free ✅, no key ✅, JSON rather than HTML ✅ — but not offered
+as an API and the terms do not grant use. **Adopted as an accepted risk** (`context.md` §8.5), as
+a second source beside the SEC, for SCBAM funds only.
+
 ## Sources
 
 - [Twelve Data pricing](https://twelvedata.com/pricing)
@@ -236,6 +252,8 @@ manual entry as the fallback.
 - [Marketstack product page](https://marketstack.com/product)
 - [The Stock Exchange of Thailand](https://www.set.or.th/en/home)
 - [`UncleEngineer/ThaiStock`](https://github.com/UncleEngineer/ThaiStock)
+- [SCBAM fund information: SCBS&P500A](https://www.scbam.com/en/fund/default/fund-information/scbs-p500a)
+  and [terms of use](https://www.scbam.com/terms)
 - [Hua Seng Heng price API help](https://apicheckprice.huasengheng.com/Help) and
   [terms of use](https://www.huasengheng.com/terms-condition/)
 - [SEC Open Data](https://secopendata.sec.or.th/) and its

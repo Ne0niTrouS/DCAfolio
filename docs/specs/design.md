@@ -1009,12 +1009,13 @@ One Edge Function, one adapter per asset class, each returning `{ price, priceDa
 | --- | --- | --- |
 | `thai_stock` | Yahoo chart endpoint | `regularMarketPrice`, dated by `regularMarketTime` |
 | `mutual_fund` | SEC `GET /v2/fund/daily-info/nav?proj_id&fund_class_name&start_nav_date&end_nav_date` (45 days) | `last_val` (NAV per unit) for the newest `nav_date` of the held class; `204` = none |
+| `mutual_fund` with `amc_nav_code` | also SCBAM `GET www.scbam.com/funddata/navinc/NAVINC_<code>.json` (Phase 31) | `NAV_U` for the newest `AsOfDate` whose `Portfolio` is the held class; the later of the two dates wins, the SEC on a tie |
 | `gold` | Hua Seng Heng `GetPriceSeacon` | `BidAssociation`, dated by `LastUpdateAssociation` |
 
 `MARKET_DATA_PROVIDER=mock` stands in for every class. Otherwise each class goes to its own
-source and one failing leaves the others' prices intact. Fund requests ask for a ten-day window
-of NAV dates and keep the newest for the register's class; without `SEC_API_KEY` funds are
-logged as "source not configured". The abnormal-price band is per class: 50% for stocks, 20% for
+source and one failing leaves the others' prices intact. Fund requests ask for a 45-day window
+of NAV dates and keep the newest for the register's class; without `SEC_API_KEY` a fund with no
+SCBAM code is logged as "source not configured". The abnormal-price band is per class: 50% for stocks, 20% for
 gold and fund NAVs. Display precision: a fund's price to 4 decimals, everything else to 2.
 
 ### 16.4 Staleness

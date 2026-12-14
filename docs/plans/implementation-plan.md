@@ -1256,3 +1256,24 @@ declared explicitly. `npm audit fix` fails on these workspaces with an npm arbor
 **Outcome (verified 2026-12-14)**: `npm audit` 0 (all and production) · `npm ci` clean ·
 production packages unchanged · typecheck ✅ · lint ✅ · 762 tests ✅ · build ✅.
 
+
+## PHASE 31 — Fund NAVs From SCBAM
+
+The SEC publishes a fund's NAV a day or more after the fund house: on 2026-12-14 its newest
+SCBS&P500A NAV was 2026-12-08, while the SCB app showed 2026-12-09. Approved by the owner that
+day, with the risk accepted (`context.md` §8.5): SCBAM funds are now also read from the NAV file
+`scbam.com` loads for its own pages, and the later NAV date wins (the SEC on a tie).
+
+- `0015_scbam_nav.sql`: `stocks.amc_nav_code`, format-checked and funds-only; set for
+  SCBS&P500A (`SCBSP500A`) and SCBNDQ(A).
+- `_shared/scbam.ts`: `navFileUrl`, `parseScbamNav` (newest row of the held class only);
+  `newerQuote` in `_shared/prices.ts`. `market-data` asks both sources per fund; a fund with an
+  SCBAM code is priced even without `SEC_API_KEY`.
+- The web names the source "SCBAM".
+
+**Tests**: `scbam.test.ts` against files recorded 2026-12-14, `asset-classes.test.ts` for the
+column. Checked live the same day: SCBS&P500A 36.2868 and SCBNDQ(A) 15.1716, both 2026-12-09,
+chosen over the SEC's 2026-12-08.
+
+**Outcome (verified 2026-12-14)**: typecheck ✅ · lint ✅ · 803 tests ✅ · build ✅.
+**Unverified until deployed**: the function reaching `scbam.com` from Supabase.
