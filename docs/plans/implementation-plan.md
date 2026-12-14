@@ -1256,3 +1256,15 @@ declared explicitly. `npm audit fix` fails on these workspaces with an npm arbor
 **Outcome (verified 2026-12-14)**: `npm audit` 0 (all and production) · `npm ci` clean ·
 production packages unchanged · typecheck ✅ · lint ✅ · 762 tests ✅ · build ✅.
 
+
+## PHASE 31 — Holdings at Market Value
+
+The dashboard's holdings list printed each holding's cost beside its share of the ring, while
+the share was already measured by market value, so a row could read "฿25,014.57 · 87.35%" with
+the two figures on different bases. Each row now shows the holding's market value, and the total
+shows the market value of the priced holdings. An unpriced holding shows "—" with "no market
+price yet" rather than its cost, which would read as "worth exactly what I paid". Cost is still
+on the overview card and the stock detail page. **Tests**: `PositionList.test.tsx` (three of the
+four new cases failed before the change).
+
+**Outcome (verified 2026-12-14)**: typecheck ✅ · lint ✅ · 766 tests ✅ · build ✅.

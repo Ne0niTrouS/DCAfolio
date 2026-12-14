@@ -103,7 +103,7 @@ export function DashboardPage() {
             <Panel title={t('dashboard.allocation')} icon={<PieIcon />}>
               <PositionList
                 positions={portfolio.positions}
-                totalInvested={portfolio.totalInvested}
+                totalValue={portfolio.currentValue}
               />
             </Panel>
 
