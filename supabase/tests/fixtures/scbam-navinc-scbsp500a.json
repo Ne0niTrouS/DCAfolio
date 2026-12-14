@@ -1,0 +1,82 @@
+[
+ {
+  "AsOfDate": "/Date(1795539600000)/",
+  "Portfolio": "SCBS&P500A",
+  "NAV_U": 35.9581,
+  "NAV": 11571099049.71,
+  "Bid": 35.9473,
+  "Offer": 36.1488
+ },
+ {
+  "AsOfDate": "/Date(1795626000000)/",
+  "Portfolio": "SCBS&P500A",
+  "NAV_U": 35.9566,
+  "NAV": 11612514198.94,
+  "Bid": 0.0,
+  "Offer": 0.0
+ },
+ {
+  "AsOfDate": "/Date(1795712400000)/",
+  "Portfolio": "SCBS&P500A",
+  "NAV_U": 36.5451,
+  "NAV": 11802602239.22,
+  "Bid": 36.5341,
+  "Offer": 36.7389
+ },
+ {
+  "AsOfDate": "/Date(1795971600000)/",
+  "Portfolio": "SCBS&P500A",
+  "NAV_U": 36.7005,
+  "NAV": 11879409595.77,
+  "Bid": 36.6895,
+  "Offer": 36.8951
+ },
+ {
+  "AsOfDate": "/Date(1796058000000)/",
+  "Portfolio": "SCBS&P500A",
+  "NAV_U": 37.049,
+  "NAV": 12040271133.69,
+  "Bid": 37.0379,
+  "Offer": 37.2454
+ },
+ {
+  "AsOfDate": "/Date(1796144400000)/",
+  "Portfolio": "SCBS&P500A",
+  "NAV_U": 37.046,
+  "NAV": 12085283967.49,
+  "Bid": 37.0349,
+  "Offer": 37.2424
+ },
+ {
+  "AsOfDate": "/Date(1796230800000)/",
+  "Portfolio": "SCBS&P500A",
+  "NAV_U": 37.0542,
+  "NAV": 12112794076.85,
+  "Bid": 37.0431,
+  "Offer": 37.2507
+ },
+ {
+  "AsOfDate": "/Date(1796317200000)/",
+  "Portfolio": "SCBS&P500A",
+  "NAV_U": 36.4957,
+  "NAV": 11954909766.46,
+  "Bid": 36.4848,
+  "Offer": 36.6892
+ },
+ {
+  "AsOfDate": "/Date(1796662800000)/",
+  "Portfolio": "SCBS&P500A",
+  "NAV_U": 36.2759,
+  "NAV": 11870987942.73,
+  "Bid": 36.265,
+  "Offer": 36.4683
+ },
+ {
+  "AsOfDate": "/Date(1796749200000)/",
+  "Portfolio": "SCBS&P500A",
+  "NAV_U": 36.2868,
+  "NAV": 11914596214.16,
+  "Bid": 36.2759,
+  "Offer": 36.4792
+ }
+]

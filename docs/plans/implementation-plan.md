@@ -50,6 +50,7 @@ npm run build     # when the phase touched apps/web
 | 27 | V2 — Recovery decided from the signed token | ✅ Complete (not deployed; amr assumption to confirm live) |
 | 28 | V2 — Mutual funds live (SEC adapter checked with a key; SCBS&P500A, SCBNDQ(A)) | ✅ Complete (not deployed) |
 | 29 | V2 — Fund staleness matched to the SEC's publishing delay | ✅ Complete (not deployed) |
+| 30 | Dev toolchain past its advisories (npm audit 0) | ✅ Complete |
 
 ---
 
@@ -1244,3 +1245,35 @@ allowance that NAV read as out of date although no newer one existed. `FUND_MAX_
 is now 4; stocks and gold stay at 1. **Tests**: `use-latest-prices.test.ts` (that Monday's case
 failed before the change).
 
+## PHASE 30 — Dev Toolchain
+
+`npm audit` had 18 advisories in development tooling (one critical: `cross-spawn` via eslint,
+Windows command injection). Updated within the current majors: vite 8.4.2, vitest and
+`@vitest/coverage-v8` 4.1.12, eslint 10.17.0, typescript-eslint 8.75.0; `@testing-library/dom`
+declared explicitly. `npm audit fix` fails on these workspaces with an npm arborist bug
+(`#loadPeerSet` / `edgesOut`); `--legacy-peer-deps` works around it.
+
+**Outcome (verified 2026-12-14)**: `npm audit` 0 (all and production) · `npm ci` clean ·
+production packages unchanged · typecheck ✅ · lint ✅ · 762 tests ✅ · build ✅.
+
+
+## PHASE 31 — Fund NAVs From SCBAM
+
+The SEC publishes a fund's NAV a day or more after the fund house: on 2026-12-14 its newest
+SCBS&P500A NAV was 2026-12-08, while the SCB app showed 2026-12-09. Approved by the owner that
+day, with the risk accepted (`context.md` §8.5): SCBAM funds are now also read from the NAV file
+`scbam.com` loads for its own pages, and the later NAV date wins (the SEC on a tie).
+
+- `0015_scbam_nav.sql`: `stocks.amc_nav_code`, format-checked and funds-only; set for
+  SCBS&P500A (`SCBSP500A`) and SCBNDQ(A).
+- `_shared/scbam.ts`: `navFileUrl`, `parseScbamNav` (newest row of the held class only);
+  `newerQuote` in `_shared/prices.ts`. `market-data` asks both sources per fund; a fund with an
+  SCBAM code is priced even without `SEC_API_KEY`.
+- The web names the source "SCBAM".
+
+**Tests**: `scbam.test.ts` against files recorded 2026-12-14, `asset-classes.test.ts` for the
+column. Checked live the same day: SCBS&P500A 36.2868 and SCBNDQ(A) 15.1716, both 2026-12-09,
+chosen over the SEC's 2026-12-08.
+
+**Outcome (verified 2026-12-14)**: typecheck ✅ · lint ✅ · 803 tests ✅ · build ✅.
+**Unverified until deployed**: the function reaching `scbam.com` from Supabase.

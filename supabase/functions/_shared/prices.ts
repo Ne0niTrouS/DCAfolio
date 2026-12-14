@@ -119,3 +119,15 @@ export function describeFailures(failures: readonly PriceFailure[]): string | nu
     })
     .join('; ');
 }
+
+/**
+ * Of two quotes for one asset, the one with the later price date.
+ *
+ * On the same date the first wins: callers pass the official source first, so
+ * a second source only ever adds a newer day, never overrides the official one.
+ */
+export function newerQuote<Q extends { priceDate: string }>(first: Q | null, second: Q | null): Q | null {
+  if (!first) return second;
+  if (!second) return first;
+  return second.priceDate > first.priceDate ? second : first;
+}

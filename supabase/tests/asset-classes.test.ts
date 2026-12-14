@@ -76,6 +76,47 @@ describe('asset classes', () => {
     },
   );
 
+  it.each([
+    ['SCBS&P500A', 'SCBSP500A'],
+    ['SCBNDQ(A)', 'SCBNDQ(A)'],
+  ])('also prices %s from the SCBAM NAV file %s', async (symbol, code) => {
+    const result = await db.query(`select amc_nav_code from public.stocks where symbol = $1`, [
+      symbol,
+    ]);
+    expect(result.rows).toEqual([{ amc_nav_code: code }]);
+  });
+
+  it('leaves every other asset without a fund-house NAV file', async () => {
+    const result = await db.query<{ count: number }>(
+      `select count(*)::int as count from public.stocks
+       where amc_nav_code is not null and symbol not in ('SCBS&P500A', 'SCBNDQ(A)')`,
+    );
+    expect(result.rows[0]?.count).toBe(0);
+  });
+
+  it.each([
+    ['a path', '../x'],
+    ['an ampersand, which the file names drop', 'SCBS&P500A'],
+    ['a space', 'SCB X'],
+    ['an empty code', ''],
+  ])('refuses a fund-house NAV code with %s', async (_label, code) => {
+    await expect(
+      db.query(
+        `insert into public.stocks (symbol, name_th, market, asset_class, unit, amc_nav_code)
+         values ('BADCODE', 'ทดสอบ', 'FUND', 'mutual_fund', 'unit', $1)`,
+        [code],
+      ),
+    ).rejects.toThrow(/stocks_amc_nav_code_format/);
+  });
+
+  it('refuses a fund-house NAV code on anything but a fund', async () => {
+    await expect(
+      db.query(
+        `insert into public.stocks (symbol, name_th, amc_nav_code) values ('NOTFUND', 'ทดสอบ', 'PTT')`,
+      ),
+    ).rejects.toThrow(/stocks_amc_nav_code_funds_only/);
+  });
+
   it('accepts a mutual fund held in units', async () => {
     await db.query(
       `insert into public.stocks (symbol, name_th, market, asset_class, unit, provider_symbol)

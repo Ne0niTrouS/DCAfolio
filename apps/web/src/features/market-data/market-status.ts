@@ -117,6 +117,7 @@ const PROVIDER_LABEL: Record<string, string> = {
   yahoo: 'Yahoo Finance',
   sec: 'SEC Open Data',
   huasengheng: 'Hua Seng Heng',
+  scbam: 'SCBAM',
   mock: 'Mock provider',
 };
 
