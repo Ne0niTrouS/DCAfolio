@@ -1020,8 +1020,9 @@ gold and fund NAVs. Display precision: a fund's price to 4 decimals, everything 
 ### 16.4 Staleness
 
 A price is current when its date is no more than N business days (Mon–Fri) behind today in
-Bangkok; otherwise it is stale. N is per class: stock 1, gold 1, fund 2 (NAV is published the
-following business day). Public holidays are not known to the rule, so a long holiday may show
+Bangkok; otherwise it is stale. N is per class: stock 1, gold 1, fund 4 (measured 2026-12-14:
+the SEC posts a NAV about two business days after its date, and Thai holidays add more;
+`FUND_MAX_LAG_BUSINESS_DAYS`). Public holidays are not known to the rule, so a long holiday may show
 a stale badge — that errs toward caution, never toward vouching for an old price.
 
 ### 16.5 Dividends

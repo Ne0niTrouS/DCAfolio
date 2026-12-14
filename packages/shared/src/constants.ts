@@ -20,16 +20,24 @@ export const ASSET_UNITS = ['share', 'unit', 'baht_weight'] as const;
 export type AssetUnit = (typeof ASSET_UNITS)[number];
 
 /**
+ * How many business days a fund's NAV may trail today and still be the newest
+ * there can be. Measured against the SEC feed: a NAV appears about two
+ * business days after its date (the 2026-12-08 NAV on 2026-12-11), and Thai
+ * public holidays, which the weekday count cannot see, add a day or more.
+ */
+export const FUND_MAX_LAG_BUSINESS_DAYS = 4;
+
+export function maxPriceLagFor(assetClass: AssetClass): number {
+  return assetClass === 'mutual_fund'
+    ? FUND_MAX_LAG_BUSINESS_DAYS
+    : PRICE_MAX_LAG_BUSINESS_DAYS;
+}
+
+/**
  * Decimal places a unit price is shown with. A fund's NAV is published to four
  * decimals and rounding it to two would hide real movement; everything else
  * trades in satang.
  */
-export function maxPriceLagFor(assetClass: AssetClass): number {
-  // A fund's NAV for one day is published the next, so until it arrives the
-  // newest NAV there can be is two business days old.
-  return assetClass === 'mutual_fund' ? 2 : PRICE_MAX_LAG_BUSINESS_DAYS;
-}
-
 export function priceDecimals(assetClass: AssetClass): number {
   return assetClass === 'mutual_fund' ? 4 : MONEY_DECIMALS;
 }

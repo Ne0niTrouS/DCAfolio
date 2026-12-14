@@ -25,8 +25,26 @@ describe('resolvePriceStatus', () => {
 
   it("lets a fund's NAV trail a day further, since it is published a day late", () => {
     expect(resolvePriceStatus('2026-08-18', false, NOW, 'mutual_fund')).toBe('fresh');
-    expect(resolvePriceStatus('2026-08-17', false, NOW, 'mutual_fund')).toBe('stale');
     expect(resolvePriceStatus('2026-08-18', false, NOW, 'gold')).toBe('stale');
+  });
+
+  it('accepts the newest NAV the SEC had published on Monday 14 December 2026', () => {
+    // Measured: on 2026-12-14 the newest SCBS&P500A NAV was dated 2026-12-08,
+    // published on 2026-12-11. The SEC posts a NAV two business days after its
+    // date, and 10 December is a Thai public holiday the rule cannot see.
+    const monday = new Date('2026-12-14T03:00:00.000Z');
+    expect(resolvePriceStatus('2026-12-08', false, monday, 'mutual_fund')).toBe('fresh');
+  });
+
+  it('still calls a fund stale once its NAV is more than four business days old', () => {
+    const monday = new Date('2026-12-14T03:00:00.000Z');
+    expect(resolvePriceStatus('2026-12-07', false, monday, 'mutual_fund')).toBe('stale');
+  });
+
+  it('keeps stocks and gold to one business day', () => {
+    const monday = new Date('2026-12-14T03:00:00.000Z');
+    expect(resolvePriceStatus('2026-12-10', false, monday, 'thai_stock')).toBe('stale');
+    expect(resolvePriceStatus('2026-12-11', false, monday, 'gold')).toBe('fresh');
   });
 
   it('never upgrades a flagged price back to fresh', () => {
