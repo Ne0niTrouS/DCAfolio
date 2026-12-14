@@ -16,10 +16,6 @@ import { donutColor } from './donut-colors';
  * Every figure the ring encodes is also printed as text beside it — the chart
  * is a summary, never the only way to read the number.
  *
- * Each row states what the holding is worth at market, the same basis as its
- * share of the ring. An unpriced holding shows no value rather than its cost:
- * cost in that place would read as "worth exactly what I paid".
- *
  * The list is capped so a long portfolio does not push the rest of the
  * dashboard off the screen; "view all" reveals the remainder in place rather
  * than sending the reader to another page for figures already loaded here.
@@ -30,11 +26,10 @@ const VISIBLE_POSITIONS = 5;
 
 export function PositionList({
   positions,
-  totalValue,
+  totalInvested,
 }: {
   positions: Position[];
-  /** Market value of the priced holdings; null while none has a price. */
-  totalValue: string | null;
+  totalInvested: string;
 }) {
   const t = useT();
   const [expanded, setExpanded] = useState(false);
@@ -116,9 +111,7 @@ export function PositionList({
                     <span className="truncate font-semibold text-ink">{position.symbol}</span>
                   </span>
                   <span className="tnum shrink-0 font-semibold text-ink">
-                    {position.currentValue === null
-                      ? UNAVAILABLE
-                      : formatMoney(position.currentValue)}
+                    {formatMoney(position.totalInvested)}
                   </span>
                 </div>
 
@@ -173,7 +166,7 @@ export function PositionList({
                 {t('dashboard.totalHoldings')}
               </span>
               <span className="tnum font-semibold text-accent-strong">
-                {totalValue === null ? UNAVAILABLE : formatMoney(totalValue)}
+                {formatMoney(totalInvested)}
               </span>
             </div>
             <div className="flex items-baseline justify-between gap-3 text-sm text-ink-muted">

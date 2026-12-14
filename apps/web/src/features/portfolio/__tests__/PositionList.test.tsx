@@ -45,7 +45,7 @@ function list(count: number) {
 
   render(
     <MemoryRouter>
-      <PositionList positions={positions} totalValue="1000.00" />
+      <PositionList positions={positions} totalInvested="1000.00" />
     </MemoryRouter>,
   );
 }
@@ -178,7 +178,7 @@ describe('PositionList units', () => {
     };
     render(
       <MemoryRouter>
-        <PositionList positions={[gold, position('PTT', 40)]} totalValue="2000.00" />
+        <PositionList positions={[gold, position('PTT', 40)]} totalInvested="2000.00" />
       </MemoryRouter>,
     );
 
@@ -189,66 +189,5 @@ describe('PositionList units', () => {
     expect(
       items.getByText(`100 ${phrase('unit.share')}`, { exact: false }),
     ).toBeInTheDocument();
-  });
-});
-
-describe('PositionList values', () => {
-  function row(symbol: string) {
-    return within(rows().getByRole('link', { name: new RegExp(`^${symbol}`) }));
-  }
-
-  it('shows what each holding is worth at market, not what it cost', () => {
-    render(
-      <MemoryRouter>
-        <PositionList positions={[position('PTT', 100)]} totalValue="1100.00" />
-      </MemoryRouter>,
-    );
-
-    expect(row('PTT').getByText('฿1,100.00')).toBeInTheDocument();
-    expect(row('PTT').queryByText('฿1,000.00')).not.toBeInTheDocument();
-  });
-
-  it('shows no value for an unpriced holding rather than its cost', () => {
-    // Printing the cost where the value belongs would read as "worth exactly
-    // what I paid", which is the claim an unpriced holding cannot support.
-    const unpriced: Position = {
-      ...position('NEW', 0),
-      currentPrice: null,
-      currentValue: null,
-      profitLoss: null,
-      returnPercent: null,
-      allocationPercent: null,
-      priceStatus: 'missing',
-    };
-    render(
-      <MemoryRouter>
-        <PositionList positions={[position('PTT', 100), unpriced]} totalValue="1100.00" />
-      </MemoryRouter>,
-    );
-
-    expect(row('NEW').queryByText('฿1,000.00')).not.toBeInTheDocument();
-    expect(row('NEW').getByText(phrase('market.noPriceYet'))).toBeInTheDocument();
-  });
-
-  it('totals the market value of the holdings', () => {
-    render(
-      <MemoryRouter>
-        <PositionList positions={[position('PTT', 100)]} totalValue="1100.00" />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getAllByText('฿1,100.00')).toHaveLength(2);
-  });
-
-  it('shows no total when nothing has a price yet', () => {
-    render(
-      <MemoryRouter>
-        <PositionList positions={[]} totalValue={null} />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByText(phrase('dashboard.totalHoldings')).parentElement).toHaveTextContent(
-      '—',
-    );
   });
 });
