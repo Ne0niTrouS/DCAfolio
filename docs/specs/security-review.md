@@ -154,7 +154,7 @@ the runbook, Step 4). Remaining findings, all low, fixed:
 | The query cache outlived sign-out; another account signing in to the same tab would see the previous account's figures until a refetch. | `AuthProvider` clears the cache when the signed-in user changes. |
 | The functions imported `jsr:@supabase/supabase-js@2`, resolved afresh at every deploy. | Pinned to `npm:@supabase/supabase-js@2.112.3`, the version the typecheck uses; a test keeps them equal. |
 
-Still accepted: typed prices carry no author; dev-only tooling advisories.
+Still accepted: typed prices carry no author. (Dev-only tooling advisories were cleared in Phase 30.)
 
 ## 11. Fourth V2 review (2026-12-10, Phase 26)
 
