@@ -61,6 +61,19 @@ describe('security headers', () => {
     );
   });
 
+  it('routes the OAuth metadata to its function before the SPA fallback', () => {
+    const rewrites = vercel.rewrites ?? [];
+    const metadata = rewrites.findIndex(
+      (rule) =>
+        rule.source.startsWith('/.well-known/oauth-protected-resource') &&
+        rule.destination === '/api/oauth-protected-resource',
+    );
+    const fallback = rewrites.findIndex((rule) => rule.destination === '/index.html');
+
+    expect(metadata).toBeGreaterThanOrEqual(0);
+    expect(metadata).toBeLessThan(fallback);
+  });
+
   it('serves the Vite build and falls back to index.html on Vercel', () => {
     // Without the fallback, reloading /history or /stocks/:symbol is a 404.
     expect(vercel.outputDirectory).toBe('apps/web/dist');

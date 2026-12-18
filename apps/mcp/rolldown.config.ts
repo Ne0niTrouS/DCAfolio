@@ -6,7 +6,7 @@ import { defineConfig } from 'rolldown';
  * external.
  */
 export default defineConfig({
-  input: { server: 'src/main.ts' },
+  input: { server: 'src/main.ts', vercel: 'src/vercel.ts' },
   platform: 'node',
   external: [/^node:/],
   output: {
