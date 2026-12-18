@@ -33,8 +33,13 @@ describe('routing and route protection', () => {
     ).toBeInTheDocument();
   });
 
-  it('protects history, export and stock detail as well as the dashboard', async () => {
-    for (const path of ['/history', '/export', '/stocks/CPALL']) {
+  it('protects history, export, stock detail and OAuth consent as well as the dashboard', async () => {
+    for (const path of [
+      '/history',
+      '/export',
+      '/stocks/CPALL',
+      '/oauth/consent?authorization_id=x',
+    ]) {
       const { unmount } = renderWithAuth(<App />, {
         auth: createAuthValue({ status: 'unauthenticated' }),
         initialEntries: [path],

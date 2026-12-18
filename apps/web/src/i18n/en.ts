@@ -145,6 +145,17 @@ export const en = {
   'auth.login': 'Login',
   'auth.invalidEmail': 'Enter a valid email address.',
   'auth.passwordRequired': 'Enter your password.',
+  'oauth.title': 'Connect to DCAfolio',
+  'oauth.request': '{client} wants to read your DCAfolio portfolio.',
+  'oauth.readOnly':
+    'Read only: holdings, purchases, dividends, prices and sync status. It cannot add, change or delete anything.',
+  'oauth.signedInAs': 'Signed in as {email}',
+  'oauth.approve': 'Allow',
+  'oauth.deny': 'Deny',
+  'oauth.loading': 'Checking the request…',
+  'oauth.invalid':
+    'This connection link is invalid or has expired. Start the connection again from Claude.',
+  'oauth.failed': 'The connection could not be completed. Try again from Claude.',
   'auth.resetTitle': 'Reset your password',
   'auth.sendResetLink': 'Send reset link',
   'auth.recoveryLinkRequired':
