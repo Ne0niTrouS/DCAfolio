@@ -12,7 +12,7 @@ repository. Read it before touching any file.
 | Product | **DCAfolio** |
 | Subtitle | Personal Stock Portfolio Tracker |
 | Credit | NeOniTrouS |
-| Version | V1 shipped · **V2 in progress** (see §3.4) · local MCP server (see §3.5) |
+| Version | V1 shipped · **V2 in progress** (see §3.4) · MCP servers, local and remote (see §3.5) |
 | Purpose | Personal use (single user) |
 | Market | **Thai assets, priced in THB**: SET stocks · Thai mutual funds · gold bar 96.5% |
 | Repository root | this directory |
