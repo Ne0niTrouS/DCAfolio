@@ -10,7 +10,29 @@ import { useLanguage } from '@/i18n/use-language';
 import { leavePage } from '@/lib/browser';
 import { supabase } from '@/lib/supabase';
 
-type Request = { id: string; client: string; email: string };
+type Request = { id: string; client: string; email: string; returnsTo: string };
+
+/**
+ * Where an approval may send the browser. With automatic client registration
+ * anyone can register a client and call it "Claude"; the name is the
+ * registrant's choice, the redirect is not something they can fake. Only
+ * Claude's own callback hosts get an Allow button.
+ */
+const TRUSTED_REDIRECT_HOSTS = ['claude.ai', 'claude.com'];
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
+}
+
+function trusted(host: string): boolean {
+  return TRUSTED_REDIRECT_HOSTS.some(
+    (allowed) => host === allowed || host.endsWith(`.${allowed}`),
+  );
+}
 
 type State =
   | { kind: 'loading' }
@@ -48,6 +70,7 @@ export function OAuthConsentPage() {
               id: data.authorization_id,
               client: data.client.name,
               email: data.user.email,
+              returnsTo: hostOf(data.redirect_uri),
             },
             pending: false,
             failed: false,
@@ -108,10 +131,19 @@ export function OAuthConsentPage() {
                 {t('oauth.request', { client: state.request.client })}
               </p>
               <p className="text-center text-sm text-nav-ink-muted">{t('oauth.readOnly')}</p>
+              {trusted(state.request.returnsTo) ? (
+                <p className="text-center text-xs text-nav-ink-muted">
+                  {t('oauth.returnsTo', { host: state.request.returnsTo })}
+                </p>
+              ) : (
+                <Alert surface="dark">
+                  {t('oauth.untrusted', { host: state.request.returnsTo })}
+                </Alert>
+              )}
               <p className="text-center text-xs text-nav-ink-muted">
                 {t('oauth.signedInAs', { email: state.request.email })}
               </p>
-              <div className="mt-2 grid grid-cols-2 gap-3">
+              <div className="mt-2 flex gap-3 *:flex-1">
                 <Button
                   variant="secondary"
                   disabled={state.pending}
@@ -119,12 +151,14 @@ export function OAuthConsentPage() {
                 >
                   {t('oauth.deny')}
                 </Button>
-                <Button
-                  disabled={state.pending}
-                  onClick={() => void decide(state.request, true)}
-                >
-                  {t('oauth.approve')}
-                </Button>
+                {trusted(state.request.returnsTo) ? (
+                  <Button
+                    disabled={state.pending}
+                    onClick={() => void decide(state.request, true)}
+                  >
+                    {t('oauth.approve')}
+                  </Button>
+                ) : null}
               </div>
             </>
           ) : null}

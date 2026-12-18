@@ -74,7 +74,9 @@ describe('OAuthConsentPage', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: phrase('oauth.deny') }));
 
-    expect(oauth.denyAuthorization).toHaveBeenCalledWith('auth-1', { skipBrowserRedirect: true });
+    expect(oauth.denyAuthorization).toHaveBeenCalledWith('auth-1', {
+      skipBrowserRedirect: true,
+    });
     expect(browser.leavePage).toHaveBeenCalledWith(
       'https://claude.ai/api/mcp/auth_callback?error=access_denied',
     );
@@ -94,7 +96,9 @@ describe('OAuthConsentPage', () => {
         'https://claude.ai/api/mcp/auth_callback?code=again',
       ),
     );
-    expect(screen.queryByRole('button', { name: phrase('oauth.approve') })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: phrase('oauth.approve') }),
+    ).not.toBeInTheDocument();
   });
 
   it('shows the error state without an authorization id', async () => {
@@ -123,5 +127,32 @@ describe('OAuthConsentPage', () => {
 
     expect(await screen.findByText(phrase('oauth.failed'))).toBeInTheDocument();
     expect(browser.leavePage).not.toHaveBeenCalled();
+  });
+});
+
+describe('OAuthConsentPage against a look-alike client', () => {
+  it('shows where the browser will return to', async () => {
+    renderAt('/oauth/consent?authorization_id=auth-1');
+
+    expect(
+      await screen.findByText(phrase('oauth.returnsTo', { host: 'claude.ai' })),
+    ).toBeInTheDocument();
+  });
+
+  it('will not approve a client that returns anywhere but Claude, whatever it calls itself', async () => {
+    oauth.getAuthorizationDetails.mockResolvedValue({
+      data: { ...DETAILS, redirect_uri: 'https://claude-ai.example.net/callback' },
+      error: null,
+    });
+
+    renderAt('/oauth/consent?authorization_id=auth-1');
+
+    expect(
+      await screen.findByText(phrase('oauth.untrusted', { host: 'claude-ai.example.net' })),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: phrase('oauth.approve') }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: phrase('oauth.deny') })).toBeInTheDocument();
   });
 });

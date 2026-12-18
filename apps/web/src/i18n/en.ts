@@ -150,6 +150,9 @@ export const en = {
   'oauth.readOnly':
     'Read only: holdings, purchases, dividends, prices and sync status. It cannot add, change or delete anything.',
   'oauth.signedInAs': 'Signed in as {email}',
+  'oauth.returnsTo': 'You will return to {host}.',
+  'oauth.untrusted':
+    'This request would send access to {host}, which is not Claude. Deny it unless you started it yourself from an app you trust.',
   'oauth.approve': 'Allow',
   'oauth.deny': 'Deny',
   'oauth.loading': 'Checking the request…',
