@@ -21,7 +21,7 @@ export function AssetPerformanceTable({ positions }: { positions: Position[] }) 
 
   return (
     <Panel title={t('perf.title')} icon={<ListIcon />}>
-      <div className="-mx-1 overflow-x-auto">
+      <div className="relative -mx-1 overflow-x-auto">
         <table className="w-full min-w-[56rem] text-sm">
           <thead>
             <tr className="border-b border-border-subtle text-[11px] uppercase tracking-wide text-ink-muted">

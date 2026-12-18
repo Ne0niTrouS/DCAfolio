@@ -46,7 +46,7 @@ export function DashboardSkeleton() {
         <Skeleton className="h-11 w-28 rounded-xl" />
       </SkeletonCard>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {/* Allocation: the ring, then a row per holding. */}
         <SkeletonCard>
           <Skeleton className="h-4 w-40" />
@@ -70,7 +70,7 @@ export function DashboardSkeleton() {
         </SkeletonCard>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <SkeletonCard>
           <Skeleton className="h-4 w-36" />
           <div className="mt-4 space-y-3">
