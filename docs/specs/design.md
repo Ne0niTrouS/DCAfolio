@@ -48,6 +48,7 @@ DCAfolio/
 ├── .env.example
 │
 ├── apps/
+│   ├── mcp/                     # local stdio MCP server, read-only (see mcp-design.md)
 │   └── web/                     # React + Vite application
 │       ├── index.html
 │       ├── vite.config.ts
@@ -68,6 +69,7 @@ DCAfolio/
 │
 ├── packages/
 │   ├── calculation/             # pure decimal-safe financial math
+│   ├── data/                    # Supabase queries + mappers, client passed in (shared by web and mcp)
 │   └── shared/                  # types, constants, formatters, validation
 │
 ├── supabase/
@@ -83,8 +85,12 @@ DCAfolio/
 
 ### 1.3 Dependency rules
 
-- `apps/web` may import `packages/*`. `packages/*` must never import `apps/web`.
+- `apps/*` may import `packages/*`. `packages/*` must never import an app, and apps never
+  import each other.
 - `packages/calculation` and `packages/shared` contain **no React, no Supabase, no I/O**.
+- `packages/data` holds every Supabase query and row mapper. It receives a `SupabaseClient`
+  and never creates one, so the browser and the local MCP server (`apps/mcp`,
+  [`mcp-design.md`](mcp-design.md)) read the same rows the same way. No React, no `node:*`.
 - `packages/calculation` may depend on `packages/shared` (types only).
 - A future REST API or React Native client reuses both packages unchanged.
 
