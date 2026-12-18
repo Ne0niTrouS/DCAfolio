@@ -2,7 +2,7 @@
   "name": "dcafolio",
   "private": true,
   "version": "1.0.0",
-  "description": "DCAfolio — Personal Stock Portfolio Tracker for Thai SET stocks",
+  "description": "DCAfolio \u2014 Personal Stock Portfolio Tracker for Thai SET stocks",
   "author": "NeOniTrouS",
   "license": "UNLICENSED",
   "type": "module",
@@ -15,7 +15,7 @@
   ],
   "scripts": {
     "dev": "npm run dev --workspace @dcafolio/web",
-    "build": "npm run build --workspace @dcafolio/web",
+    "build": "npm run build --workspace @dcafolio/mcp && npm run build --workspace @dcafolio/web",
     "preview": "npm run preview --workspace @dcafolio/web",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p supabase/tsconfig.json && tsc -p supabase/tsconfig.functions.json",
     "lint": "eslint .",
@@ -29,7 +29,10 @@
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
     "db:push": "supabase db push",
-    "db:test": "vitest run --project database"
+    "db:test": "vitest run --project database",
+    "mcp:build": "npm run build --workspace @dcafolio/mcp",
+    "mcp:login": "npm run mcp:build && node apps/mcp/dist/cli.js login",
+    "mcp:logout": "node apps/mcp/dist/cli.js logout"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.5",

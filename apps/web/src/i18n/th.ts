@@ -139,6 +139,19 @@ export const th: Dictionary = {
   'auth.login': 'เข้าสู่ระบบ',
   'auth.invalidEmail': 'กรุณากรอกอีเมลให้ถูกต้อง',
   'auth.passwordRequired': 'กรุณากรอกรหัสผ่าน',
+  'oauth.title': 'เชื่อมต่อกับ DCAfolio',
+  'oauth.request': '{client} ขออ่านข้อมูลพอร์ตใน DCAfolio ของคุณ',
+  'oauth.readOnly':
+    'อ่านอย่างเดียว: สินทรัพย์ที่ถือ รายการซื้อ ปันผล ราคา และสถานะการซิงก์ ไม่สามารถเพิ่ม แก้ไข หรือลบข้อมูลใดๆ ได้',
+  'oauth.signedInAs': 'เข้าสู่ระบบในชื่อ {email}',
+  'oauth.returnsTo': 'จะกลับไปที่ {host}',
+  'oauth.untrusted':
+    'คำขอนี้จะส่งสิทธิ์เข้าถึงไปที่ {host} ซึ่งไม่ใช่ Claude ให้กดปฏิเสธ เว้นแต่คุณเริ่มเชื่อมต่อเองจากแอปที่ไว้ใจ',
+  'oauth.approve': 'อนุญาต',
+  'oauth.deny': 'ปฏิเสธ',
+  'oauth.loading': 'กำลังตรวจสอบคำขอ…',
+  'oauth.invalid': 'ลิงก์เชื่อมต่อนี้ไม่ถูกต้องหรือหมดอายุแล้ว เริ่มเชื่อมต่อใหม่จาก Claude',
+  'oauth.failed': 'เชื่อมต่อไม่สำเร็จ ลองใหม่จาก Claude',
   'auth.resetTitle': 'ตั้งรหัสผ่านใหม่',
   'auth.sendResetLink': 'ส่งลิงก์ตั้งรหัสผ่านใหม่',
   'auth.recoveryLinkRequired':

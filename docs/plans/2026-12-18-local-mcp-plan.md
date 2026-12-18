@@ -227,3 +227,59 @@ it('lists the monthly_review and allocation_check prompts', ...);
 - [ ] **Step 4: Commit** — `docs: explain how to use dcafolio from claude`.
 
 Unverifiable here and reported as such: a live Supabase sign-in, and a real Claude Desktop connection.
+
+---
+
+## PHASE 38 — Remote Server for Claude Duet
+
+Spec: [`mcp-design.md`](../specs/mcp-design.md) §8. Builds on Tasks 35.1, 36.2 and 36.3
+(`createServer`). Prerequisite owned by the owner: Vercel reads `vercel.json` (§8.7) and the
+Supabase OAuth server is enabled (§8.3).
+
+### Task 38.1: HTTP handler and protected-resource metadata
+
+**Files:** Create `apps/mcp/src/http.ts`; Test `apps/mcp/src/__tests__/http.test.ts`
+
+**Interfaces:**
+- Consumes: `createServer(deps)` (36.3), `ClientFactory` (36.1)
+- Produces:
+  - `type RemoteConfig = { supabaseUrl: string; supabaseAnonKey: string; resourceUrl: string }`
+  - `remoteConfigFrom(env: Record<string, string | undefined>): RemoteConfig` — reads `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `MCP_RESOURCE_URL`; throws naming the missing one
+  - `protectedResourceMetadata(config): { resource: string; authorization_servers: string[]; bearer_methods_supported: ['header']; scopes_supported: string[] }` — issuer `<supabaseUrl>/auth/v1`
+  - `type BearerClientFactory = (config: RemoteConfig, token: string) => DataClient` (anon key + `Authorization: Bearer <token>` global header, no session persistence)
+  - `handleMcpRequest(request: Request, deps: { config: RemoteConfig; clientFor: BearerClientFactory; now: () => Date }): Promise<Response>`
+
+- [ ] **Step 1: Failing tests:** no bearer → 401 and `WWW-Authenticate` contains `resource_metadata="<origin>/.well-known/oauth-protected-resource"`; `auth.getUser` rejects → 401; valid token → a JSON-RPC `initialize` then `tools/list` (one request each, stateless) answers the eight tools; `clientFor` was called with that exact token; metadata names `https://x.supabase.co/auth/v1`.
+- [ ] **Step 2: Run** `npx vitest run --project mcp` — FAIL.
+- [ ] **Step 3: Implement** with `WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })`, a fresh server per request.
+- [ ] **Step 4: Run** — PASS. **Step 5: Commit** `feat: serve the mcp tools over streamable http with bearer tokens`.
+
+### Task 38.2: Vercel Functions and routing
+
+**Files:** Create `api/mcp.ts` (`export const GET/POST/DELETE = (request: Request) => handleMcpRequest(...)`), `api/oauth-protected-resource.ts`; Modify `vercel.json` (rewrite `/.well-known/oauth-protected-resource` → `/api/oauth-protected-resource` before the SPA fallback), `security-headers.test.ts`, `eslint.config.js`/`tsconfig` coverage for `api/`.
+
+- [ ] **Step 1: Failing test:** in `security-headers.test.ts`, the `.well-known` rewrite exists and comes before `/(.*)`; and no rewrite captures `/api/`.
+- [ ] **Step 2–4:** run FAIL → add files → run PASS; `npm run typecheck` covers `api/`.
+- [ ] **Step 5: Commit** `feat: expose the mcp endpoint as a vercel function`.
+
+### Task 38.3: Consent page
+
+**Files:** Create `apps/web/src/pages/OAuthConsentPage.tsx`; Modify `App.tsx` (protected route `/oauth/consent`, login returns to it), `i18n/en.ts`, `i18n/th.ts`; Test `apps/web/src/pages/__tests__/OAuthConsentPage.test.tsx`
+
+- [ ] **Step 1: Failing tests** (Supabase mocked at the client boundary): shows the client name and "read-only"; Approve calls `approveAuthorization(id)`; Deny calls `denyAuthorization(id)`; an `OAuthRedirect` answer redirects without showing buttons; missing `authorization_id` shows the error state; signed-out visit goes to `/login` and returns.
+- [ ] **Step 2–4:** FAIL → implement → PASS. **Step 5: Commit** `feat: add the oauth consent page for claude connectors`.
+
+### Task 38.4: Read-only OAuth tokens in the database (conditional)
+
+Only once a live token shows a `client_id` claim. Migration `0016_oauth_read_only.sql`:
+`RESTRICTIVE` policies `FOR INSERT/UPDATE/DELETE` on `transactions`, `dividends`, `profiles`
+requiring `(auth.jwt() ->> 'client_id') IS NULL`. PGlite test: a JWT with `client_id` selects
+its rows and is refused on each write; a normal session still writes. Otherwise record the risk
+in `context.md` instead. Commit `feat: make oauth tokens read-only in the database`.
+
+### Task 38.5: Runbook and verification
+
+Runbook step "Connect Claude": enable the OAuth server, DCR, authorization path; Vercel env
+`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `MCP_RESOURCE_URL`; add the custom connector in claude.ai;
+check it in Duet. Full gate: typecheck · lint · test · build · `mcp:build`. Live OAuth, claude.ai
+and Duet marked *unverified* until the owner tries them.

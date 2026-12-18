@@ -1,0 +1,19 @@
+{
+  "name": "@dcafolio/data",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/supabase-mock.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dcafolio/calculation": "*",
+    "@dcafolio/shared": "*",
+    "@supabase/supabase-js": "^2.112.3"
+  }
+}

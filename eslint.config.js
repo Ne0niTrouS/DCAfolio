@@ -43,6 +43,7 @@ export default tseslint.config(
   {
     // Calculation and shared packages stay pure: no React, no Supabase, no I/O.
     files: ['packages/**/*.ts'],
+    ignores: ['packages/data/**'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -52,6 +53,23 @@ export default tseslint.config(
               group: ['react', 'react-dom', '@supabase/*', 'node:*'],
               message:
                 'packages/* must stay framework-agnostic and free of I/O (see CLAUDE.md §4.3).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The one package that reads Supabase, through a client it is handed.
+    files: ['packages/data/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['react', 'react-dom', 'node:*'],
+              message: 'packages/data stays free of React and Node APIs (see CLAUDE.md §4.3).',
             },
           ],
         },

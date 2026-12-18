@@ -1,6 +1,9 @@
 import type { HoldingHistory } from '@dcafolio/calculation';
 import type { TransactionWithStock } from '@dcafolio/shared';
 
+import type { DataClient } from './client';
+import { fetchAll } from './fetch-all';
+
 export type PriceHistoryRow = {
   stock_id: string;
   price_date: string;
@@ -56,4 +59,22 @@ export function toHoldingHistories(
   }
 
   return [...holdings.values()];
+}
+
+export async function fetchPriceHistory(
+  client: DataClient,
+  stockIds: readonly string[],
+): Promise<PriceHistoryRow[]> {
+  // One row per asset per day reaches 1,000 within months, and the newest rows
+  // are the ones a single page would drop.
+  const rows = await fetchAll((from, to) =>
+    client
+      .from('market_prices')
+      .select('stock_id, price_date, price::text, provider, captured_at')
+      .in('stock_id', [...stockIds])
+      .order('price_date', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
+  return rows as unknown as PriceHistoryRow[];
 }

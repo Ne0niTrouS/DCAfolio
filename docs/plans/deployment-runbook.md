@@ -384,6 +384,48 @@ domain.
 
 ---
 
+## Step 6d — Connect Claude (remote MCP for Claude Duet and claude.ai)
+
+Needs Step 6c working first: `vercel.json` must be read (`/history` loads, the CSP header is
+sent), otherwise `/api/mcp` is missing for the same reason.
+
+1. **Database and functions.** Apply migration `0016_oauth_read_only.sql` (`npx supabase db push`)
+   and redeploy `manual-price` and `market-data` (`npx supabase functions deploy …`). Together they
+   make any OAuth token read-only.
+2. **Supabase → Authentication → OAuth Server**: enable it; allow **dynamic client registration**;
+   set the authorization path to `/oauth/consent` (the Site URL must be
+   `https://<your-site>.vercel.app`).
+3. **Vercel → Settings → Environment Variables** (type Config, Production):
+
+   | Key | Value |
+   | --- | --- |
+   | `SUPABASE_URL` | your project URL |
+   | `SUPABASE_ANON_KEY` | your anon key |
+   | `MCP_RESOURCE_URL` | `https://<your-site>.vercel.app/api/mcp` |
+
+   Redeploy. **Never** add the `service_role` key.
+4. **Claude → Settings → Connectors → Add custom connector**: URL
+   `https://<your-site>.vercel.app/api/mcp`, sign-in OAuth with automatic registration. Connect,
+   sign in to DCAfolio if asked, and press **Allow** on the consent page.
+
+**Verify:**
+
+```bash
+curl -si https://<your-site>.vercel.app/api/mcp -X POST | head -5
+curl -s https://<your-site>.vercel.app/.well-known/oauth-protected-resource
+curl -s https://<project>.supabase.co/.well-known/oauth-authorization-server/auth/v1
+```
+
+The first answers `401` with a `WWW-Authenticate: Bearer resource_metadata=…` header; the second
+names your Supabase project as `authorization_servers`; the third is Supabase's OAuth metadata
+(it fails if the OAuth server is off). In claude.ai, ask "what is my portfolio worth?" and check
+the figures against the dashboard; then ask the same in Claude Duet.
+
+Then decode the access token once (the connector's request to `/api/mcp` carries it; or approve
+with a test client) and confirm it has a `client_id` claim — the read-only policies key on it.
+
+---
+
 ## Step 7 — Close the loop on auth URLs
 
 Go back to **Supabase → Authentication → URL Configuration** and set:

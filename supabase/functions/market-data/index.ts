@@ -28,7 +28,7 @@ import {
   type MarketState,
   type Quote,
 } from '../_shared/yahoo.ts';
-import { bearerToken } from '../_shared/http.ts';
+import { bearerToken, issuedToOAuthClient } from '../_shared/http.ts';
 import { ownerCheck } from '../_shared/owner.ts';
 import { fetchAll } from '../_shared/paging.ts';
 import { resolveServiceKey } from '../_shared/service-key.ts';
@@ -377,6 +377,9 @@ async function handle(request: Request): Promise<Response> {
     ? await supabase.auth.getUser(token)
     : { data: { user: null } };
   if (!auth.user) return json({ error: 'error.sessionExpired' }, 401);
+
+  // Claude's connector token reads the portfolio; it never writes prices.
+  if (issuedToOAuthClient(token as string)) return json({ error: 'error.forbidden' }, 403);
 
   // Only the owner: see _shared/owner.ts for why "signed in" is not enough.
   const owner = ownerCheck(auth.user.id, Deno.env.get('OWNER_USER_ID'));

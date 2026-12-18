@@ -33,6 +33,18 @@ const SUPABASE_SHIM = `
     select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
   $$;
 
+  -- Supabase's own definition: every claim of the caller's JWT, as jsonb.
+  create or replace function auth.jwt()
+  returns jsonb
+  language sql
+  stable
+  as $$
+    select coalesce(
+      nullif(current_setting('request.jwt.claim', true), ''),
+      nullif(current_setting('request.jwt.claims', true), '')
+    )::jsonb;
+  $$;
+
   do $$
   begin
     if not exists (select 1 from pg_roles where rolname = 'anon') then
@@ -75,6 +87,7 @@ export const MIGRATIONS = [
   '0013_exact_grants.sql',
   '0014_seed_funds.sql',
   '0015_scbam_nav.sql',
+  '0016_oauth_read_only.sql',
 ];
 
 export function migrationPath(migration: string): string {
@@ -129,9 +142,34 @@ export async function asUser<T>(
   userId: string,
   work: () => Promise<T>,
 ): Promise<T> {
+  return asClaims(db, { sub: userId }, work);
+}
+
+/**
+ * Runs `work` as `userId` holding a token issued to an OAuth client — what
+ * Claude holds after the owner connects it — rather than a browser session.
+ */
+export async function asOAuthClient<T>(
+  db: TestDb,
+  userId: string,
+  clientId: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  return asClaims(db, { sub: userId, client_id: clientId }, work);
+}
+
+async function asClaims<T>(
+  db: TestDb,
+  claims: { sub: string } & Record<string, string>,
+  work: () => Promise<T>,
+): Promise<T> {
   // Session-scoped, not `set local`: PGlite autocommits each statement, so a
   // transaction-local setting would be gone by the time `work` runs.
-  await db.query('select set_config($1, $2, false)', ['request.jwt.claim.sub', userId]);
+  await db.query('select set_config($1, $2, false)', ['request.jwt.claim.sub', claims.sub]);
+  await db.query('select set_config($1, $2, false)', [
+    'request.jwt.claims',
+    JSON.stringify(claims),
+  ]);
   await db.exec('set role authenticated');
   try {
     return await work();

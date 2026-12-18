@@ -12,7 +12,7 @@ repository. Read it before touching any file.
 | Product | **DCAfolio** |
 | Subtitle | Personal Stock Portfolio Tracker |
 | Credit | NeOniTrouS |
-| Version | V1 shipped · **V2 in progress** (see §3.4) · local MCP server (see §3.5) |
+| Version | V1 shipped · **V2 in progress** (see §3.4) · MCP servers, local and remote (see §3.5) |
 | Purpose | Personal use (single user) |
 | Market | **Thai assets, priced in THB**: SET stocks · Thai mutual funds · gold bar 96.5% |
 | Repository root | this directory |
@@ -110,10 +110,11 @@ multi-currency and exchange rates · sell transactions and realised P/L · separ
 recording. The schema stays open to them (e.g. a `currency` column constrained to `THB`), but
 none of them is implemented.
 
-### 3.5 Local MCP server (approved by the owner 2026-12-18)
+### 3.5 MCP servers (local and remote approved by the owner 2026-12-18)
 
-A Model Context Protocol server lets Claude Desktop and Claude Code read the owner's portfolio
-and analyse it. Design: `docs/specs/mcp-design.md`.
+A Model Context Protocol server lets Claude read the owner's portfolio and analyse it: Claude
+Desktop and Claude Code through a local server, Claude Duet and claude.ai through a remote one.
+Design: `docs/specs/mcp-design.md`.
 
 In scope:
 
@@ -123,10 +124,12 @@ In scope:
 - A one-time sign-in that stores the Supabase session (never the password) in a `0600` file.
   The server reads through the anon key and the user's session, so RLS stays the boundary.
 - Data access shared with the web app through `packages/data` (§4.3).
+- A **remote** server at `/api/mcp` on the Vercel deployment (Streamable HTTP, stateless),
+  signed into with **Supabase Auth's OAuth 2.1 server**; a consent page at `/oauth/consent` in
+  the web app. Each request runs under the owner's own token and RLS.
 
-Out of scope: a remote or hosted MCP endpoint and OAuth (use from claude.ai or mobile) ·
-any write through MCP · triggering a price sync from MCP · the service-role key anywhere in
-`apps/mcp`.
+Out of scope: any write through MCP · triggering a price sync from MCP · the service-role key
+anywhere in `apps/mcp` or `api/` · users other than the owner.
 
 ---
 
@@ -157,7 +160,8 @@ packages/calculation  pure financial math. No React. No Supabase. No I/O. Decima
 packages/data         Supabase queries, row mappers, calculation-input shaping. Takes a
                       SupabaseClient as an argument and never creates one. No React. No node:*.
 apps/web              React UI + its Supabase client + React Query hooks + market-data client.
-apps/mcp              local stdio MCP server (§3.5): session file, sign-in, read-only tools.
+apps/mcp              MCP servers (§3.5): local stdio + remote HTTP handler, read-only tools.
+api/                  Vercel Functions: thin entry points into apps/mcp. No logic of their own.
 supabase/             migrations, seed, edge functions.
 ```
 

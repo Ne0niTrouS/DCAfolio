@@ -47,8 +47,9 @@ DCAfolio/
 ├── package.json                 # npm workspaces root
 ├── .env.example
 │
+├── api/                         # Vercel Functions: /api/mcp, RFC 9728 metadata (thin, see mcp-design.md §8)
 ├── apps/
-│   ├── mcp/                     # local stdio MCP server, read-only (see mcp-design.md)
+│   ├── mcp/                     # MCP servers, read-only: local stdio + remote HTTP (see mcp-design.md)
 │   └── web/                     # React + Vite application
 │       ├── index.html
 │       ├── vite.config.ts

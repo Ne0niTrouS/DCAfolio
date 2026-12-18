@@ -20,6 +20,22 @@ export default defineConfig({
         },
       },
       {
+        test: {
+          name: 'data',
+          root: './packages/data',
+          environment: 'node',
+          include: ['src/**/*.test.ts'],
+        },
+      },
+      {
+        test: {
+          name: 'mcp',
+          root: './apps/mcp',
+          environment: 'node',
+          include: ['src/**/*.test.ts'],
+        },
+      },
+      {
         // Schema, constraint and RLS tests run against an in-process Postgres
         // (PGlite) with a minimal Supabase shim, so they need no Docker.
         test: {
@@ -58,7 +74,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],
-      include: ['packages/*/src/**', 'apps/web/src/**'],
+      include: ['packages/*/src/**', 'apps/web/src/**', 'apps/mcp/src/**'],
       exclude: ['**/__tests__/**', '**/*.test.*'],
     },
   },

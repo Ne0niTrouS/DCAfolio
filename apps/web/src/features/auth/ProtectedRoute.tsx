@@ -7,7 +7,8 @@ import { useAuth } from './use-auth';
 /**
  * Renders the auth-loading state until the session is resolved, so an
  * authenticated reload never flashes the login screen. The attempted path is
- * preserved and restored after a successful sign-in.
+ * preserved — query string included, which a consent link depends on — and
+ * restored after a successful sign-in.
  */
 export function ProtectedRoute() {
   const { status } = useAuth();
@@ -18,7 +19,9 @@ export function ProtectedRoute() {
   }
 
   if (status === 'unauthenticated') {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    return (
+      <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
+    );
   }
 
   return <Outlet />;

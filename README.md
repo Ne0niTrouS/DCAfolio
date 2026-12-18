@@ -342,6 +342,59 @@ the full procedure, including why the site must be served over HTTPS.
 - Nothing in V1 requires a paid plan. A custom domain, a paid market-data feed or a Supabase paid
   tier are optional later decisions.
 
+## Use with Claude (MCP)
+
+DCAfolio serves your portfolio to Claude over the Model Context Protocol, **read-only**: Claude
+can read holdings, purchases, dividends, prices and sync status, and change nothing. Every
+figure comes from `packages/calculation`, so it matches the dashboard — a holding without a
+price is reported as `null`, never as a loss. Design: [`docs/specs/mcp-design.md`](docs/specs/mcp-design.md).
+
+| Tool | What it answers |
+| --- | --- |
+| `get_portfolio_summary` | invested, value, P/L, return, dividends, DCA per month |
+| `list_holdings` | each asset: quantity, average cost, price and its date and status, value, P/L |
+| `get_allocation` | value by asset class |
+| `list_transactions` | purchases, filtered by symbol and dates |
+| `list_dividends` | dividends received |
+| `get_price_history` | one asset's daily prices over 1M–All |
+| `get_portfolio_value_history` | portfolio value over time |
+| `get_sync_status` | recent price syncs and stale or missing prices |
+
+Prompts: `monthly_review`, `allocation_check`.
+
+### Claude Desktop and Claude Code (local)
+
+```bash
+npm install
+npm run mcp:login
+```
+
+`mcp:login` builds `apps/mcp/dist/server.js`, asks for your email and password (not echoed),
+and keeps only the Supabase session in `~/.config/dcafolio/session.json` (mode 0600). Then add
+the server — Claude Desktop, in `claude_desktop_config.json`:
+
+```json
+{ "mcpServers": { "dcafolio": { "command": "node", "args": ["/path/to/DCAfolio/apps/mcp/dist/server.js"] } } }
+```
+
+Claude Code:
+
+```bash
+claude mcp add dcafolio -- node /path/to/DCAfolio/apps/mcp/dist/server.js
+```
+
+`npm run mcp:logout` revokes the session and deletes the file.
+
+### Claude Duet and claude.ai (remote)
+
+The Vercel deployment serves the same tools at `https://<your-site>/api/mcp`, signed into with
+OAuth through Supabase Auth. Add it in Claude → Settings → Connectors → **Add custom connector**,
+approve on DCAfolio's consent page, and Claude Duet uses it with the rest of your account's
+connectors. Setup: runbook Step 6d.
+
+The token Claude holds is refused for every write — by the database's policies (migration
+0016) and by the Edge Functions — so the connection is read-only end to end.
+
 ---
 
 ## Roadmap

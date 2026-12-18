@@ -7,6 +7,7 @@ import { AppShell } from '@/layouts/AppShell';
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { OAuthConsentPage } from '@/pages/OAuthConsentPage';
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 
 /**
@@ -41,6 +42,8 @@ export function App() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       <Route element={<ProtectedRoute />}>
+        {/* Outside the app shell: it is a step in another app's sign-in, not a page of this one. */}
+        <Route path="/oauth/consent" element={<OAuthConsentPage />} />
         <Route
           element={
             <Suspense fallback={<FullPageSpinner />}>
