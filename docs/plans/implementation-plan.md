@@ -1350,3 +1350,25 @@ Calculation coverage stays at 100% of statements.
 **Outcome (verified 2026-12-18)**: typecheck ✅ · lint ✅ · 833 tests ✅ · build ✅. The profit
 chart was rendered and looked at on its own; the full dashboard has not been looked at in a
 browser.
+
+## PHASE 36 — A Readable Profit Chart
+
+The owner found the Phase 35 chart hard to read. Now:
+
+- A headline above the chart gives the latest profit or loss, its percentage and its date.
+- The latest point has a dot and a label.
+- The line is green above zero and red below.
+- A day without a price is bridged by a faint dashed line instead of a break, with a legend entry.
+- Every priced day has a dot, so long straight stretches read as "no data" rather than a trend.
+- Touching or pointing at the chart opens a box with that day's date, profit/loss with %, value
+  and invested. So do the arrow keys, Home and End on a `slider`, whose value text a screen reader
+  announces. Escape closes the box.
+
+Axis labels, dots and the box are now HTML positioned over the SVG. In the stretched SVG they
+were distorted on wide screens. `profitSeries` carries value, invested and return % for the box.
+
+**Tests**: `ProfitChart.test.tsx` (8 cases; 7 failed first) and `analytics.test.ts`. Rendered and
+looked at in Chromium at 700 px and 1,100 px wide, and with the box open.
+
+**Outcome (verified 2026-12-18)**: typecheck ✅ · lint ✅ · 841 tests ✅ · build ✅ · calculation
+coverage 100% of statements.
