@@ -1,5 +1,5 @@
-# Cloudflare Pages response headers. Kept in step with web.config (IIS); a test
-# fails if their Content-Security-Policy differs.
+# Cloudflare Pages response headers. Kept in step with web.config (IIS) and
+# vercel.json (Vercel); a test fails if their Content-Security-Policy differs.
 #
 # The CSP allows only this origin's own scripts and styles, and network calls
 # only to Supabase. The session lives in localStorage, so this is the layer that

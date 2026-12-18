@@ -8,6 +8,19 @@ const cloudflare = read('../../public/_headers');
 const iis = read('../../public/web.config');
 const indexHtml = read('../../index.html');
 
+type VercelConfig = {
+  outputDirectory?: string;
+  rewrites?: { source: string; destination: string }[];
+  headers?: { source: string; headers: { key: string; value: string }[] }[];
+};
+const vercel = JSON.parse(read('../../../../vercel.json')) as VercelConfig;
+
+function vercelHeader(source: string, key: string): string | undefined {
+  return vercel.headers
+    ?.find((rule) => rule.source === source)
+    ?.headers.find((header) => header.key === key)?.value;
+}
+
 function cspFromHeaders(text: string): string | undefined {
   return /Content-Security-Policy:\s*(.+)/.exec(text)?.[1]?.trim();
 }
@@ -26,6 +39,32 @@ describe('security headers', () => {
   it('sends the same Content-Security-Policy from Cloudflare Pages and from IIS', () => {
     expect(cspFromHeaders(cloudflare)).toBeDefined();
     expect(cspFromWebConfig(iis)).toBe(cspFromHeaders(cloudflare));
+  });
+
+  it('sends the same Content-Security-Policy from Vercel', () => {
+    expect(vercelHeader('/(.*)', 'Content-Security-Policy')).toBe(cspFromHeaders(cloudflare));
+  });
+
+  it.each([
+    ['X-Content-Type-Options', 'nosniff'],
+    ['X-Frame-Options', 'DENY'],
+    ['Referrer-Policy', 'strict-origin-when-cross-origin'],
+    ['Strict-Transport-Security', 'max-age=31536000'],
+  ])('sends %s from Vercel, as Cloudflare Pages does', (key, value) => {
+    expect(vercelHeader('/(.*)', key)).toBe(value);
+    expect(cloudflare).toContain(`${key}: ${value}`);
+  });
+
+  it('caches hashed assets forever on Vercel, as on Cloudflare Pages', () => {
+    expect(vercelHeader('/assets/(.*)', 'Cache-Control')).toBe(
+      'public, max-age=31536000, immutable',
+    );
+  });
+
+  it('serves the Vite build and falls back to index.html on Vercel', () => {
+    // Without the fallback, reloading /history or /stocks/:symbol is a 404.
+    expect(vercel.outputDirectory).toBe('apps/web/dist');
+    expect(vercel.rewrites).toContainEqual({ source: '/(.*)', destination: '/index.html' });
   });
 
   it.each([
