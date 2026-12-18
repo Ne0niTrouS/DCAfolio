@@ -5,6 +5,8 @@ import type { TranslationKey } from '@/i18n/en';
 import { EdgeFunctionError, invokeEdgeFunction } from '@/lib/edge-function';
 import { queryKeys } from '@/lib/query-client';
 
+import { recordSyncAttempt } from './sync-marker';
+
 /** What the `market-data` Edge Function reports about one refresh. */
 export type SyncResult = {
   provider: string;
@@ -40,6 +42,8 @@ export function useSyncPrices() {
 
   return useMutation({
     mutationFn: syncPrices,
+    // Before the request, so a visit while it runs does not start another.
+    onMutate: () => recordSyncAttempt(),
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.marketPrices });
 

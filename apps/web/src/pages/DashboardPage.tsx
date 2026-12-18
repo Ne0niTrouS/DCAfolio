@@ -8,6 +8,7 @@ import { EmptyState, ErrorState } from '@/components/states';
 import { MarketStatusStrip } from '@/features/market-data/MarketStatusStrip';
 import { SyncLogPanel } from '@/features/market-data/SyncLogPanel';
 import { syncStateFrom } from '@/features/market-data/market-status';
+import { useAutoSyncOnVisit } from '@/features/market-data/use-auto-sync';
 import { useLatestPrices } from '@/features/market-data/use-latest-prices';
 import { useMarketStatus } from '@/features/market-data/use-market-status';
 import { usePriceHistory } from '@/features/market-data/use-price-history';
@@ -33,6 +34,8 @@ export function DashboardPage() {
   const pricesQuery = useLatestPrices();
   const marketStatus = useMarketStatus();
   const sync = useSyncPrices();
+  // Each visit fetches prices, as the Sync button does, at most every five minutes.
+  useAutoSyncOnVisit(() => sync.mutate());
 
   const series = useMemo(() => investedSeries(transactions), [transactions]);
   const classes = useMemo(() => allocationByClass(portfolio.positions), [portfolio.positions]);

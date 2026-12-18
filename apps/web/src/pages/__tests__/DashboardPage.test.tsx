@@ -1,5 +1,5 @@
 import { bangkokDate } from '@dcafolio/shared';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createAuthValue, renderWithAuth } from '@/test/auth-harness';
@@ -10,10 +10,12 @@ const state = vi.hoisted(() => ({
   prices: [] as unknown[],
   transactionsError: null as unknown,
   pricesError: null as unknown,
+  invoke: vi.fn(),
 }));
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
+    functions: { invoke: state.invoke },
     from: (table: string) => {
       const respond = () => {
         if (table === 'transactions') {
@@ -85,9 +87,30 @@ beforeEach(() => {
   state.prices = [];
   state.transactionsError = null;
   state.pricesError = null;
+  localStorage.clear();
+  state.invoke.mockReset();
+  state.invoke.mockResolvedValue({
+    data: { provider: 'mock', captured: 0, stale: 0, marketState: 'unknown' },
+    error: null,
+  });
 });
 
 describe('DashboardPage', () => {
+  it('fetches prices when it is opened, as the Sync button does', async () => {
+    render();
+
+    await waitFor(() => expect(state.invoke).toHaveBeenCalledTimes(1));
+    expect(state.invoke).toHaveBeenCalledWith('market-data', expect.anything());
+  });
+
+  it('does not fetch again when reopened within five minutes', async () => {
+    localStorage.setItem('dcafolio.lastAutoSync', new Date().toISOString());
+    render();
+
+    expect(await screen.findByRole('status')).toBeInTheDocument();
+    expect(state.invoke).not.toHaveBeenCalled();
+  });
+
   it('shows a loading state before any data arrives', () => {
     render();
 
