@@ -180,3 +180,16 @@ does not hold, the reset form will refuse every change — safe, and visible at 
 No other finding. Further code review is unlikely to find much before the deploy; the open
 items are the dashboard settings and live checks in the runbook.
 
+## 13. MCP servers (2026-12-18, Phases 35–38)
+
+| Surface | Protection |
+| --- | --- |
+| Local stdio server | Reads with the anon key and the owner's own session; RLS decides. The session file holds no password, is mode 0600 and written atomically. No service-role key anywhere in `apps/mcp` or `api/` (checked by grep in the phase gate). |
+| Remote `/api/mcp` | Every request needs a bearer token that Supabase Auth verifies (`auth.getUser`) before any tool runs; a missing or refused token gets 401 with RFC 9728 metadata. The same token carries every query, so RLS applies as for the browser. Stateless: nothing is kept between requests. |
+| Consent | Supabase Auth's OAuth 2.1 server issues the tokens; the owner approves on `/oauth/consent`, a protected route. Sign-up stays off, so the flow cannot create an account. |
+| Writes | Tools never write. Migration 0016 adds RESTRICTIVE policies refusing inserts, updates and deletes from any token with a `client_id` claim on `transactions`, `dividends` and `profiles`; `manual-price` and `market-data` refuse such tokens with 403. |
+
+**Assumption to confirm after deploy**: that Supabase's OAuth access tokens carry `client_id`.
+If they do not, the policies and the function checks are no-ops and the token could write through
+PostgREST (the tools still would not). Runbook Step 6d says how to check.
+

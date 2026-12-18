@@ -1,7 +1,6 @@
 # DCAfolio — Local MCP Server Design
 
-Status: local server approved by the owner 2026-12-18; remote server (§8) approved the same
-day, design awaiting approval · Scope: [`CLAUDE.md`](../../CLAUDE.md) §3.5 ·
+Status: local and remote servers approved by the owner 2026-12-18; built in Phases 35–38 · Scope: [`CLAUDE.md`](../../CLAUDE.md) §3.5 ·
 Plan: [`2026-12-18-local-mcp-plan.md`](../plans/2026-12-18-local-mcp-plan.md)
 
 ---
@@ -210,10 +209,11 @@ Owner's one-time settings, documented in the runbook (not code):
 - All text through `t()`, Thai and English. Missing or unknown `authorization_id` → error state.
 - CSP unchanged: the page talks only to Supabase.
 
-### 8.5 The endpoint (`api/mcp.ts` → code in `apps/mcp/src/http.ts`)
+### 8.5 The endpoint (`api/mcp.js` → code in `apps/mcp/src/http.ts`)
 
-- `export async function POST/GET/DELETE(request: Request): Promise<Response>` — a Vercel Function
-  in the Node runtime. **Stateless**: a new `McpServer` and
+- `api/mcp.js` exports `GET`/`POST`/`DELETE(request: Request): Promise<Response>` — a Vercel
+  Function in the Node runtime, importing `apps/mcp/dist/vercel.js`, which `npm run build`
+  bundles first (the workspace packages ship TypeScript source Node cannot load). **Stateless**: a new `McpServer` and
   `WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })`
   per request; no session store, no Redis.
 - Token check before anything else: no `Authorization: Bearer` → `401` with
@@ -232,11 +232,11 @@ Owner's one-time settings, documented in the runbook (not code):
 ### 8.6 Defence in depth
 
 - The OAuth token is a full user token: through PostgREST it could also write. The tools never
-  write, but Claude holds the token. If the issued token carries a `client_id` claim (to verify
-  on the live project), a migration adds `RESTRICTIVE` policies on `transactions`, `dividends`
-  and `profiles` for `INSERT/UPDATE/DELETE` that require `auth.jwt() ->> 'client_id' IS NULL`,
-  making OAuth tokens read-only in the database itself. If it does not, this is recorded as an
-  accepted risk in `context.md`.
+  write, but Claude holds the token. Migration 0016 adds `RESTRICTIVE` policies on
+  `transactions`, `dividends` and `profiles` for `INSERT/UPDATE/DELETE` that require
+  `auth.jwt() ->> 'client_id' IS NULL`, and the `manual-price` and `market-data` functions refuse
+  such tokens. Both are no-ops for a token without the claim, so they ship before the claim is
+  confirmed on the live project (runbook Step 6d).
 - The owner can revoke Claude's access from the consent page's grant list
   (`auth.oauth.listGrants` / `revokeGrant`) or from Claude's connector settings.
 - Sign-up stays off (Phase 24 allowlist), so the OAuth flow cannot create a new user.
