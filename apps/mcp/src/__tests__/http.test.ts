@@ -96,10 +96,12 @@ describe('handleMcpRequest', () => {
 
     const init = await handleMcpRequest(rpc(INITIALIZE, 'good-token'), deps);
     expect(init.status).toBe(200);
-    expect((await init.json()).result.serverInfo.name).toBe('dcafolio');
+    const initBody = (await init.json()) as { result: { serverInfo: { name: string } } };
+    expect(initBody.result.serverInfo.name).toBe('dcafolio');
 
     const list = await handleMcpRequest(rpc(LIST_TOOLS, 'good-token'), deps);
-    const tools = (await list.json()).result.tools as { name: string }[];
+    const { result } = (await list.json()) as { result: { tools: { name: string }[] } };
+    const tools = result.tools;
 
     expect(tools).toHaveLength(8);
     expect(tokens.every((token) => token === 'good-token')).toBe(true);
