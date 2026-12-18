@@ -1,8 +1,9 @@
 import type { Position } from '@dcafolio/calculation';
-import { UNAVAILABLE, formatMoney, formatPercent, formatShares } from '@dcafolio/shared';
+import { UNAVAILABLE, formatMoney, formatPercent } from '@dcafolio/shared';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { Quantity } from '@/components/Quantity';
 import { SignedMoney, SignedPercent } from '@/components/SignedValue';
 import { PieIcon } from '@/components/icons';
 import { useT } from '@/i18n/use-language';
@@ -111,13 +112,16 @@ export function PositionList({
                     <span className="truncate font-semibold text-ink">{position.symbol}</span>
                   </span>
                   <span className="tnum shrink-0 font-semibold text-ink">
+                    <span className="mr-1.5 text-xs font-normal text-ink-faint">
+                      {t('dashboard.investedLabel')}
+                    </span>
                     {formatMoney(position.totalInvested)}
                   </span>
                 </div>
 
                 <div className="mt-0.5 flex items-baseline justify-between gap-3 pl-4.5 text-sm">
                   <span className="text-ink-muted">
-                    {formatShares(position.totalShares)} {t(`unit.${position.unit}`)}
+                    <Quantity value={position.totalShares} unit={position.unit} />
                   </span>
                   <span className="tnum text-ink-muted">
                     {position.allocationPercent === null
@@ -154,6 +158,10 @@ export function PositionList({
               ? t('dashboard.showFewer')
               : t('dashboard.viewAllHoldings', { count: positions.length })}
           </button>
+        ) : null}
+
+        {positions.some((position) => position.assetClass === 'gold') ? (
+          <p className="mt-2 px-2 text-xs text-ink-faint">{t('dashboard.goldValuationNote')}</p>
         ) : null}
 
         <div className="mt-3 flex items-center gap-3 rounded-xl bg-accent-subtle px-3 py-3">

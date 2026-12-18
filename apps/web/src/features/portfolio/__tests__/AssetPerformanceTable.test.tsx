@@ -44,6 +44,25 @@ function setup(positions: Position[]) {
 }
 
 describe('AssetPerformanceTable', () => {
+  it('restates gold in grams beside baht-weight', () => {
+    const table = setup([
+      position({
+        symbol: 'GOLD965',
+        assetClass: 'gold',
+        unit: 'baht_weight',
+        totalShares: '0.0656',
+      }),
+    ]);
+
+    expect(table.getByText(phrase('unit.grams', { grams: '1.00' }))).toBeInTheDocument();
+  });
+
+  it('names where each price came from', () => {
+    const table = setup([position({ provider: 'scbam' })]);
+
+    expect(table.getByText('SCBAM')).toBeInTheDocument();
+  });
+
   it('has the columns the dashboard specifies', () => {
     const table = setup([position({})]);
 

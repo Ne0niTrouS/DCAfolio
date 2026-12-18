@@ -191,3 +191,46 @@ describe('PositionList units', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('PositionList wording', () => {
+  const gold: Position = {
+    ...position('GOLD965', 30),
+    assetClass: 'gold',
+    unit: 'baht_weight',
+    totalShares: '0.0656',
+  };
+
+  function show(positions: Position[]) {
+    render(
+      <MemoryRouter>
+        <PositionList positions={positions} totalInvested="2000.00" />
+      </MemoryRouter>,
+    );
+  }
+
+  it('labels the large figure as the amount invested', () => {
+    show([position('PTT', 100)]);
+
+    expect(
+      within(screen.getByRole('list')).getByText(phrase('dashboard.investedLabel')),
+    ).toBeInTheDocument();
+  });
+
+  it('restates gold in grams beside baht-weight', () => {
+    show([gold]);
+
+    expect(screen.getByText(phrase('unit.grams', { grams: '1.00' }))).toBeInTheDocument();
+  });
+
+  it('explains why gold is worth less than was paid, when gold is held', () => {
+    show([gold, position('PTT', 70)]);
+
+    expect(screen.getByText(phrase('dashboard.goldValuationNote'))).toBeInTheDocument();
+  });
+
+  it('says nothing about gold when none is held', () => {
+    show([position('PTT', 100)]);
+
+    expect(screen.queryByText(phrase('dashboard.goldValuationNote'))).not.toBeInTheDocument();
+  });
+});
