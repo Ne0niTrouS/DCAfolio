@@ -1297,3 +1297,16 @@ Supersedes the Phase 17 note that auto-sync runs once after signing in.
 failed first; the dashboard case fails with the hook removed).
 
 **Outcome (verified 2026-12-18)**: typecheck ✅ · lint ✅ · 810 tests ✅ · build ✅.
+
+## PHASE 33 — SCBAM First
+
+On 2026-12-18 the owner chose SCBAM's NAV over the SEC's for SCBAM funds, always: it is the
+figure the SCB app shows. Phase 31 took the later NAV date and the SEC on a tie. Now
+`market-data` asks SCBAM first and the SEC only when SCBAM has nothing (`firstAvailable` in
+`_shared/prices.ts`, replacing `newerQuote`), so a working SCBAM costs one request. The sync log
+names only the sources actually asked: an SCBAM fund logged as `sec` means SCBAM failed that run.
+
+**Tests**: `scbam.test.ts` (four new cases failed first). Live, 2026-12-18: SCBS&P500A 34.4492
+and SCBNDQ(A) 14.5229, both 2026-12-15 from SCBAM, with no SEC request.
+
+**Outcome (verified 2026-12-18)**: typecheck ✅ · lint ✅ · 811 tests ✅ · build ✅.

@@ -1009,7 +1009,7 @@ One Edge Function, one adapter per asset class, each returning `{ price, priceDa
 | --- | --- | --- |
 | `thai_stock` | Yahoo chart endpoint | `regularMarketPrice`, dated by `regularMarketTime` |
 | `mutual_fund` | SEC `GET /v2/fund/daily-info/nav?proj_id&fund_class_name&start_nav_date&end_nav_date` (45 days) | `last_val` (NAV per unit) for the newest `nav_date` of the held class; `204` = none |
-| `mutual_fund` with `amc_nav_code` | also SCBAM `GET www.scbam.com/funddata/navinc/NAVINC_<code>.json` (Phase 31) | `NAV_U` for the newest `AsOfDate` whose `Portfolio` is the held class; the later of the two dates wins, the SEC on a tie |
+| `mutual_fund` with `amc_nav_code` | also SCBAM `GET www.scbam.com/funddata/navinc/NAVINC_<code>.json` (Phase 31) | `NAV_U` for the newest `AsOfDate` whose `Portfolio` is the held class; always SCBAM when it answers; the SEC only as fallback (Phase 33) |
 | `gold` | Hua Seng Heng `GetPriceSeacon` | `BidAssociation`, dated by `LastUpdateAssociation` |
 
 `MARKET_DATA_PROVIDER=mock` stands in for every class. Otherwise each class goes to its own
