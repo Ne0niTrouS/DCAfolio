@@ -1323,3 +1323,30 @@ edit opens on the type of the asset bought.
 
 **Outcome (verified 2026-12-18)**: typecheck ✅ · lint ✅ · 817 tests ✅ · build ✅. Not yet
 looked at in a browser.
+
+## PHASE 35 — Dashboard Clarity, Round Two
+
+From the owner's UX review of 2026-12-18, all six points and a profit/loss chart:
+
+1. The status strip names every price source in use (`priceSources`), not only the newest
+   price's, and a typed-in price as such.
+2. The market state reads "ตลาดหุ้น SET เปิด/ปิด", since funds and gold do not follow the SET.
+3. The recent-purchases column reads "สินทรัพย์", not "ชื่อหุ้น".
+4. The holdings list labels its large figure "ลงทุน", which keeps the owner's choice of
+   invested amount there (Phase 31 was reverted) without passing it off as market value.
+5. Gold shows grams beside baht-weight (`bahtWeightToGrams`, 15.244 g per baht-weight) in the
+   holdings list and the performance table. The performance table also names each price's
+   source.
+6. When gold is held, a note says it is valued at the association buying price, so a new
+   purchase starts at a loss.
+7. The portfolio chart opens on profit/loss over time (`profitSeries`, `ProfitChart`) around a
+   zero line on a round-number scale, shaded green above and red below, with signed labels.
+   Value against invested is the other view.
+
+**Tests**: `analytics.test.ts`, `MarketStatusStrip.test.tsx`, `PositionList.test.tsx`,
+`AssetPerformanceTable.test.tsx`, `PortfolioValuePanel.test.tsx` (the new cases failed first).
+Calculation coverage stays at 100% of statements.
+
+**Outcome (verified 2026-12-18)**: typecheck ✅ · lint ✅ · 833 tests ✅ · build ✅. The profit
+chart was rendered and looked at on its own; the full dashboard has not been looked at in a
+browser.
