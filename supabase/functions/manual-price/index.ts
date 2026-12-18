@@ -11,7 +11,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 
-import { bearerToken } from '../_shared/http.ts';
+import { bearerToken, issuedToOAuthClient } from '../_shared/http.ts';
 import { ownerCheck } from '../_shared/owner.ts';
 import { MANUAL_PROVIDER_ID, validateManualPrice } from '../_shared/manual-price.ts';
 import { bangkokDate, priceInRange } from '../_shared/prices.ts';
@@ -41,6 +41,9 @@ async function handle(request: Request): Promise<Response> {
 
   const { data: auth, error: authError } = await supabase.auth.getUser(token);
   if (authError || !auth.user) return json({ error: 'error.sessionExpired' }, 401);
+
+  // Claude's connector token reads the portfolio; it never writes prices.
+  if (issuedToOAuthClient(token)) return json({ error: 'error.forbidden' }, 403);
 
   // Only the owner: see _shared/owner.ts for why "signed in" is not enough.
   const owner = ownerCheck(auth.user.id, Deno.env.get('OWNER_USER_ID'));
