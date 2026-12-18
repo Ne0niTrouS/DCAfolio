@@ -48,6 +48,7 @@ DCAfolio/
 ├── .env.example
 │
 ├── apps/
+│   ├── mcp/                     # local stdio MCP server, read-only (see mcp-design.md)
 │   └── web/                     # React + Vite application
 │       ├── index.html
 │       ├── vite.config.ts
@@ -68,6 +69,7 @@ DCAfolio/
 │
 ├── packages/
 │   ├── calculation/             # pure decimal-safe financial math
+│   ├── data/                    # Supabase queries + mappers, client passed in (shared by web and mcp)
 │   └── shared/                  # types, constants, formatters, validation
 │
 ├── supabase/
@@ -83,8 +85,12 @@ DCAfolio/
 
 ### 1.3 Dependency rules
 
-- `apps/web` may import `packages/*`. `packages/*` must never import `apps/web`.
+- `apps/*` may import `packages/*`. `packages/*` must never import an app, and apps never
+  import each other.
 - `packages/calculation` and `packages/shared` contain **no React, no Supabase, no I/O**.
+- `packages/data` holds every Supabase query and row mapper. It receives a `SupabaseClient`
+  and never creates one, so the browser and the local MCP server (`apps/mcp`,
+  [`mcp-design.md`](mcp-design.md)) read the same rows the same way. No React, no `node:*`.
 - `packages/calculation` may depend on `packages/shared` (types only).
 - A future REST API or React Native client reuses both packages unchanged.
 
@@ -889,13 +895,18 @@ are never evidence of completion.
 | Component | Target | Tier |
 | --- | --- | --- |
 | Source | GitHub | Free |
-| Web app | Cloudflare Pages | Free |
+| Web app | Cloudflare Pages (or Vercel, or IIS) | Free |
 | Database / Auth / Functions | Supabase | Free |
 
 **Cloudflare Pages** — build command `npm run build`, output directory `apps/web/dist`, Node 22.
 A SPA fallback (`/* → /index.html`, 200) is required for client-side routing.
 Environment variables set in the Pages dashboard: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
 Both are browser-public by design; no other variable is exposed to the client.
+
+**Vercel (alternative)** — `vercel.json` at the repository root sets the same build, output
+directory, SPA fallback and security headers, because Vercel ignores `_headers` and
+`_redirects`. The `VITE_*` variables are set as *Config*, not *Secret*: they are public.
+A test keeps its Content-Security-Policy identical to Cloudflare's and IIS's.
 
 **Supabase** — migrations applied via the Supabase CLI (`supabase db push`); the Edge Function
 deployed with `supabase functions deploy market-data`; provider secrets set with

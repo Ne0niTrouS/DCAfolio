@@ -12,7 +12,7 @@ repository. Read it before touching any file.
 | Product | **DCAfolio** |
 | Subtitle | Personal Stock Portfolio Tracker |
 | Credit | NeOniTrouS |
-| Version | V1 shipped · **V2 in progress** (see §3.4) |
+| Version | V1 shipped · **V2 in progress** (see §3.4) · local MCP server (see §3.5) |
 | Purpose | Personal use (single user) |
 | Market | **Thai assets, priced in THB**: SET stocks · Thai mutual funds · gold bar 96.5% |
 | Repository root | this directory |
@@ -53,7 +53,8 @@ Authentication (login, logout, forgot password, session persistence, protected r
 stock master (Thai SET), transactions (create/read/update/delete + search/filter),
 portfolio calculation, dashboard, stock detail, history, market data behind a provider
 abstraction with cache + stale indication, CSV/XLSX export, responsive mobile-first UI,
-tests, deployment to GitHub + Cloudflare Pages + Supabase.
+tests, deployment to GitHub + Cloudflare Pages + Supabase (Vercel and IIS are supported
+alternatives for the static front end; their headers are kept identical by a test).
 
 ### 3.2 Explicitly out of scope for V1
 
@@ -109,6 +110,24 @@ multi-currency and exchange rates · sell transactions and realised P/L · separ
 recording. The schema stays open to them (e.g. a `currency` column constrained to `THB`), but
 none of them is implemented.
 
+### 3.5 Local MCP server (approved by the owner 2026-12-18)
+
+A Model Context Protocol server lets Claude Desktop and Claude Code read the owner's portfolio
+and analyse it. Design: `docs/specs/mcp-design.md`.
+
+In scope:
+
+- A **local, stdio** server in `apps/mcp`, started by the Claude client on the owner's computer.
+- **Read-only** tools: portfolio summary, holdings, allocation, transactions, dividends, price
+  history, portfolio value history, sync status. Figures come from `packages/calculation`.
+- A one-time sign-in that stores the Supabase session (never the password) in a `0600` file.
+  The server reads through the anon key and the user's session, so RLS stays the boundary.
+- Data access shared with the web app through `packages/data` (§4.3).
+
+Out of scope: a remote or hosted MCP endpoint and OAuth (use from claude.ai or mobile) ·
+any write through MCP · triggering a price sync from MCP · the service-role key anywhere in
+`apps/mcp`.
+
 ---
 
 ## 4. Architecture Rules
@@ -135,12 +154,15 @@ none of them is implemented.
 ```
 packages/shared       pure types, constants, formatting, validation helpers. No React. No Supabase.
 packages/calculation  pure financial math. No React. No Supabase. No I/O. Decimal-safe.
-apps/web              React UI + Supabase data access + market-data client.
+packages/data         Supabase queries, row mappers, calculation-input shaping. Takes a
+                      SupabaseClient as an argument and never creates one. No React. No node:*.
+apps/web              React UI + its Supabase client + React Query hooks + market-data client.
+apps/mcp              local stdio MCP server (§3.5): session file, sign-in, read-only tools.
 supabase/             migrations, seed, edge functions.
 ```
 
-Dependency direction is one-way: `apps/web -> packages/* `. Packages must never import from
-`apps/web`.
+Dependency direction is one-way: `apps/* -> packages/*`. Packages must never import from an
+app, and one app never imports another.
 
 - Calculation logic MUST be independent from React. A calculation function must be testable
   with plain data and no rendering.

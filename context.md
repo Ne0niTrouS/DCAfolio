@@ -83,6 +83,13 @@ recorded on their own menu**, allocation by asset class, and portfolio value ove
 Prices are wanted **once a day**, not in real time. Correct cost and profit matter more than how
 often a price moves.
 
+### 3.2 Local MCP server (approved 2026-12-18)
+
+The owner analyses the portfolio with Claude. Exporting a file and pasting it into a chat is
+slow and goes out of date, so a local MCP server lets Claude Desktop and Claude Code read the
+same figures the dashboard shows, read-only, through the owner's own session and RLS. A hosted
+endpoint for claude.ai or mobile is not part of this. Design: `docs/specs/mcp-design.md`.
+
 ## 4. Out of Scope
 
 US stocks · Crypto · ETF · Mutual funds · TFEX · Sell transactions · Dividend tracking ·
