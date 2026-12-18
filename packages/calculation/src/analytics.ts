@@ -2,7 +2,13 @@ import type { AssetClass } from '@dcafolio/shared';
 
 import { add, multiply, parseDecimal, roundMoney } from './decimal';
 import type { Position, PurchaseInput } from './portfolio';
-import { allocationPercent, netAmounts, profitLoss, sumMoney } from './primitives';
+import {
+  allocationPercent,
+  netAmounts,
+  profitLoss,
+  returnPercent,
+  sumMoney,
+} from './primitives';
 
 export type ClassAllocation = {
   assetClass: AssetClass;
@@ -135,8 +141,14 @@ export function valueSeries(holdings: readonly HoldingHistory[]): ValuePoint[] {
 /** One day of the profit/loss chart. */
 export type ProfitPoint = {
   date: string;
+  /** Everything invested on or before this date. */
+  invested: string;
+  /** What was held that day; `null` when something held had no price yet. */
+  value: string | null;
   /** Value minus invested, to the satang; `null` on a day without a value. */
   profit: string | null;
+  /** Profit as a percentage of invested; `null` without a profit or investment. */
+  percent: number | null;
 };
 
 /**
@@ -146,10 +158,16 @@ export type ProfitPoint = {
  * draw a total loss that never happened.
  */
 export function profitSeries(points: readonly ValuePoint[]): ProfitPoint[] {
-  return points.map((point) => ({
-    date: point.date,
-    profit: profitLoss(point.value, point.invested),
-  }));
+  return points.map((point) => {
+    const profit = profitLoss(point.value, point.invested);
+    return {
+      date: point.date,
+      invested: point.invested,
+      value: point.value,
+      profit,
+      percent: returnPercent(profit, point.invested),
+    };
+  });
 }
 
 /** Grams in one baht-weight of 96.5% gold bar, the Thai trade standard. */

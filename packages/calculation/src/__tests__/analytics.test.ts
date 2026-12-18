@@ -165,20 +165,32 @@ describe('profitSeries', () => {
         { date: '2026-12-02', invested: '1500.00', value: '1400.50' },
       ]),
     ).toEqual([
-      { date: '2026-12-01', profit: '100.00' },
-      { date: '2026-12-02', profit: '-99.50' },
+      {
+        date: '2026-12-01',
+        invested: '1000.00',
+        value: '1100.00',
+        profit: '100.00',
+        percent: 10,
+      },
+      {
+        date: '2026-12-02',
+        invested: '1500.00',
+        value: '1400.50',
+        profit: '-99.50',
+        percent: -6.63,
+      },
     ]);
   });
 
   it('reports zero, not nothing, when value equals cost', () => {
     expect(profitSeries([{ date: '2026-12-01', invested: '500.00', value: '500.00' }])).toEqual(
-      [{ date: '2026-12-01', profit: '0.00' }],
+      [{ date: '2026-12-01', invested: '500.00', value: '500.00', profit: '0.00', percent: 0 }],
     );
   });
 
   it('leaves a day without a value without a profit, rather than calling it a total loss', () => {
     expect(profitSeries([{ date: '2026-12-01', invested: '500.00', value: null }])).toEqual([
-      { date: '2026-12-01', profit: null },
+      { date: '2026-12-01', invested: '500.00', value: null, profit: null, percent: null },
     ]);
   });
 
