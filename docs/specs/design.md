@@ -603,7 +603,7 @@ function issues one request per held symbol at a concurrency of 4, and requires 
 Edge Function `market-data` (invoked by the Sync button on the dashboard)
    → symbols actually held (read from `transactions`) — an unheld stock costs a
      request and produces a price nothing reads
-   → cooldown: last price_sync_logs run started less than SYNC_COOLDOWN_MINUTES (15) ago?
+   → cooldown: last price_sync_logs run started less than SYNC_COOLDOWN_MINUTES (5) ago?
         yes → return { skipped: true, retryInMinutes } and do NOT call the provider
    → open a price_sync_logs row (status running)
    → provider.getQuotes(held symbols) — each quote dated by the day it last traded

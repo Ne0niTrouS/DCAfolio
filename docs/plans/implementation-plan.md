@@ -1277,3 +1277,23 @@ chosen over the SEC's 2026-12-08.
 
 **Outcome (verified 2026-12-14)**: typecheck ✅ · lint ✅ · 803 tests ✅ · build ✅.
 **Unverified until deployed**: the function reaching `scbam.com` from Supabase.
+
+## PHASE 32 — Sync on Every Visit
+
+The owner wants prices fetched whenever Sync is pressed or the dashboard is opened. The server
+refused a second sync within 15 minutes, and the automatic sync ran once after sign-in only. On
+2026-12-18 the owner chose a 5-minute minimum gap over none, keeping the guard `context.md` §8.1
+puts between a reload loop and the accepted-risk sources.
+
+- `SYNC_COOLDOWN_MINUTES` is 5.
+- `useAutoSyncOnVisit` replaces the sign-in sync. It runs from the dashboard and starts the
+  page's own sync, so the status strip shows it as if the button had been pressed.
+- `sync-marker.ts`: the `localStorage` marker now records every attempt, pressed or automatic,
+  so a visit within five minutes of the last attempt asks nothing.
+
+Supersedes the Phase 17 note that auto-sync runs once after signing in.
+
+**Tests**: `use-auto-sync.test.tsx`, `DashboardPage.test.tsx`, `yahoo.test.ts` (the new cases
+failed first; the dashboard case fails with the hook removed).
+
+**Outcome (verified 2026-12-18)**: typecheck ✅ · lint ✅ · 810 tests ✅ · build ✅.

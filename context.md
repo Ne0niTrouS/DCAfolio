@@ -190,7 +190,8 @@ What that decision does **not** relax:
 - **The browser never calls the provider.** All requests are made by the `market-data` Edge
   Function, which keeps the reader's own address out of it and leaves one auditable caller.
 - **Request volume stays small and deliberate.** Only held symbols are fetched, and a cooldown
-  (`SYNC_COOLDOWN_MINUTES`, 15) stands between the refresh button and the provider so that a
+  (`SYNC_COOLDOWN_MINUTES`, 5 since 2026-12-18, when the owner chose to sync on every press and
+  every dashboard visit; 15 before) stands between the refresh button and the provider so that a
   reload loop cannot turn into a request flood.
 - The provider stays behind `MarketDataProvider`. Withdrawing this decision means setting
   `MARKET_DATA_PROVIDER=mock` and changes nothing else.
