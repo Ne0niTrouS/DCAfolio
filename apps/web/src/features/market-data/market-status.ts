@@ -125,3 +125,14 @@ export function providerLabel(provider: string | null): string | null {
   if (!provider) return null;
   return PROVIDER_LABEL[provider] ?? provider;
 }
+
+/**
+ * Every source behind the prices shown, each once, in the order first met.
+ *
+ * Holdings are priced from several sources at once — Yahoo for stocks, SCBAM
+ * or the SEC for funds, Hua Seng Heng for gold — so naming only the newest
+ * price's source would credit one with all of them.
+ */
+export function priceSources(prices: readonly MarketPrice[]): string[] {
+  return [...new Set(prices.map((price) => price.provider))];
+}

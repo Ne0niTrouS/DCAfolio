@@ -22,13 +22,36 @@ const INVESTED = [
   { date: '2026-10-01', total: '20000' },
 ];
 
+function viewButton(view: 'profit' | 'value') {
+  return screen.getByRole('button', { name: phrase(`dashboard.view.${view}`) });
+}
+
 function setup(points: ValuePoint[] = POINTS) {
   render(<PortfolioValuePanel valuePoints={points} investedPoints={INVESTED} today={TODAY} />);
 }
 
 describe('PortfolioValuePanel', () => {
-  it('charts value against what was invested, naming the latest value', () => {
+  it('charts profit and loss first, naming the latest figure with its sign', () => {
     setup();
+
+    expect(screen.getByText(phrase('dashboard.profitOverTime'))).toBeInTheDocument();
+    expect(viewButton('profit')).toHaveAttribute('aria-pressed', 'true');
+    // 27,500 worth against 25,000 invested.
+    expect(screen.getByRole('img', { name: /\+฿2,500\.00/ })).toBeInTheDocument();
+  });
+
+  it('signs a loss on the profit chart rather than relying on colour', () => {
+    setup([
+      { date: '2026-11-01', invested: '10000.00', value: '10200.00' },
+      { date: '2026-12-09', invested: '10000.00', value: '9250.00' },
+    ]);
+
+    expect(screen.getByRole('img', { name: /-฿750\.00/ })).toBeInTheDocument();
+  });
+
+  it('charts value against what was invested, naming the latest value', async () => {
+    setup();
+    await userEvent.click(viewButton('value'));
 
     expect(screen.getByText(phrase('dashboard.valueOverTime'))).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /฿27,500\.00/ })).toBeInTheDocument();

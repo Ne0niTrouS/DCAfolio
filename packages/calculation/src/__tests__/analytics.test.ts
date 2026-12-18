@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { allocationByClass, valueSeries, type HoldingHistory } from '../analytics';
+import {
+  allocationByClass,
+  bahtWeightToGrams,
+  profitSeries,
+  valueSeries,
+  type HoldingHistory,
+} from '../analytics';
 import { computePortfolio, type PositionInput } from '../portfolio';
 
 function priced(price: string) {
@@ -148,5 +154,59 @@ describe('valueSeries', () => {
     expect(() =>
       valueSeries([{ ...PTT, prices: [{ priceDate: '2026-11-03', price: 'abc' }] }]),
     ).toThrow(/price/);
+  });
+});
+
+describe('profitSeries', () => {
+  it('states each day as value minus what had been invested by then', () => {
+    expect(
+      profitSeries([
+        { date: '2026-12-01', invested: '1000.00', value: '1100.00' },
+        { date: '2026-12-02', invested: '1500.00', value: '1400.50' },
+      ]),
+    ).toEqual([
+      {
+        date: '2026-12-01',
+        invested: '1000.00',
+        value: '1100.00',
+        profit: '100.00',
+        percent: 10,
+      },
+      {
+        date: '2026-12-02',
+        invested: '1500.00',
+        value: '1400.50',
+        profit: '-99.50',
+        percent: -6.63,
+      },
+    ]);
+  });
+
+  it('reports zero, not nothing, when value equals cost', () => {
+    expect(profitSeries([{ date: '2026-12-01', invested: '500.00', value: '500.00' }])).toEqual(
+      [{ date: '2026-12-01', invested: '500.00', value: '500.00', profit: '0.00', percent: 0 }],
+    );
+  });
+
+  it('leaves a day without a value without a profit, rather than calling it a total loss', () => {
+    expect(profitSeries([{ date: '2026-12-01', invested: '500.00', value: null }])).toEqual([
+      { date: '2026-12-01', invested: '500.00', value: null, profit: null, percent: null },
+    ]);
+  });
+
+  it('has nothing to say about no days', () => {
+    expect(profitSeries([])).toEqual([]);
+  });
+});
+
+describe('bahtWeightToGrams', () => {
+  it('converts a gold bar baht-weight at 15.244 grams', () => {
+    expect(bahtWeightToGrams('1')).toBe('15.24');
+    expect(bahtWeightToGrams('0.0656')).toBe('1.00');
+    expect(bahtWeightToGrams('2.5')).toBe('38.11');
+  });
+
+  it('refuses a value that is not a quantity', () => {
+    expect(() => bahtWeightToGrams('abc')).toThrow();
   });
 });

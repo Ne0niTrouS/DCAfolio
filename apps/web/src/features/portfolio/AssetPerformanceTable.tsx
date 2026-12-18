@@ -1,10 +1,12 @@
 import type { Position } from '@dcafolio/calculation';
-import { formatDate, formatMoney, formatShares, priceDecimals } from '@dcafolio/shared';
+import { formatDate, formatMoney, priceDecimals } from '@dcafolio/shared';
 import { Link } from 'react-router-dom';
 
 import { Panel } from '@/components/Panel';
+import { Quantity } from '@/components/Quantity';
 import { SignedMoney, SignedPercent } from '@/components/SignedValue';
 import { ListIcon } from '@/components/icons';
+import { providerLabel } from '@/features/market-data/market-status';
 import { useT } from '@/i18n/use-language';
 
 const CELL = 'px-3 py-2.5 text-right whitespace-nowrap';
@@ -58,7 +60,7 @@ export function AssetPerformanceTable({ positions }: { positions: Position[] }) 
                   </span>
                 </td>
                 <td className={`${CELL} tnum text-ink`}>
-                  {formatShares(position.totalShares)} {t(`unit.${position.unit}`)}
+                  <Quantity value={position.totalShares} unit={position.unit} />
                 </td>
                 <td className={`${CELL} tnum text-ink`}>{formatMoney(position.averageCost)}</td>
                 <td className={`${CELL} tnum text-ink`}>
@@ -79,6 +81,13 @@ export function AssetPerformanceTable({ positions }: { positions: Position[] }) 
                   ) : (
                     <span className="flex flex-col items-end">
                       <span className="tnum">{formatDate(position.priceDate)}</span>
+                      {position.provider ? (
+                        <span className="text-xs text-ink-faint">
+                          {position.provider === 'manual'
+                            ? t('manualPrice.sourceName')
+                            : (providerLabel(position.provider) ?? position.provider)}
+                        </span>
+                      ) : null}
                       {position.priceStatus === 'stale' ? (
                         <span className="text-xs font-medium text-loss">{t('perf.stale')}</span>
                       ) : null}
