@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { readFileSync } from 'node:fs';
 
-import { newerQuote } from '../functions/_shared/prices.ts';
+import { firstAvailable } from '../functions/_shared/prices.ts';
 import { navFileUrl, parseScbamNav, SCBAM_PROVIDER_ID } from '../functions/_shared/scbam.ts';
 
 /** Recorded from www.scbam.com on 2026-12-14, trimmed to the last ten NAV dates. */
@@ -127,7 +127,7 @@ describe('parseScbamNav — shape', () => {
   });
 });
 
-describe('newerQuote', () => {
+describe('firstAvailable', () => {
   const quote = (provider: string, priceDate: string) => ({
     symbol: 'X',
     price: '1.0000',
@@ -136,24 +136,36 @@ describe('newerQuote', () => {
     priceDate,
   });
 
-  it('prefers the later NAV date', () => {
-    expect(newerQuote(quote('sec', '2026-12-08'), quote('scbam', '2026-12-09'))?.provider).toBe(
-      'scbam',
-    );
-    expect(newerQuote(quote('sec', '2026-12-09'), quote('scbam', '2026-12-08'))?.provider).toBe(
-      'sec',
-    );
+  it('always takes SCBAM when it answers, even when the SEC has a later date', async () => {
+    // The owner's choice, 2026-12-18: SCBAM's figure is the one the SCB app shows.
+    const sec = vi.fn(async () => quote('sec', '2026-12-16'));
+    const picked = await firstAvailable(async () => quote('scbam', '2026-12-15'), sec);
+
+    expect(picked?.provider).toBe('scbam');
   });
 
-  it('keeps the first, official source on the same date', () => {
-    expect(newerQuote(quote('sec', '2026-12-09'), quote('scbam', '2026-12-09'))?.provider).toBe(
-      'sec',
-    );
+  it('does not ask the SEC at all when SCBAM answers', async () => {
+    const sec = vi.fn(async () => quote('sec', '2026-12-14'));
+    await firstAvailable(async () => quote('scbam', '2026-12-15'), sec);
+
+    expect(sec).not.toHaveBeenCalled();
   });
 
-  it('uses whichever source answered', () => {
-    expect(newerQuote(null, quote('scbam', '2026-12-09'))?.provider).toBe('scbam');
-    expect(newerQuote(quote('sec', '2026-12-08'), null)?.provider).toBe('sec');
-    expect(newerQuote(null, null)).toBeNull();
+  it('falls back to the SEC when SCBAM has nothing', async () => {
+    const picked = await firstAvailable(
+      async () => null,
+      async () => quote('sec', '2026-12-14'),
+    );
+
+    expect(picked?.provider).toBe('sec');
+  });
+
+  it('has nothing when neither source answers', async () => {
+    expect(
+      await firstAvailable(
+        async () => null,
+        async () => null,
+      ),
+    ).toBeNull();
   });
 });

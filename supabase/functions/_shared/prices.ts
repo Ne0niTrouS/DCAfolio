@@ -121,13 +121,14 @@ export function describeFailures(failures: readonly PriceFailure[]): string | nu
 }
 
 /**
- * Of two quotes for one asset, the one with the later price date.
+ * The first source's quote, or the fallback's when the first has none.
  *
- * On the same date the first wins: callers pass the official source first, so
- * a second source only ever adds a newer day, never overrides the official one.
+ * The fallback is asked only then, so a working preferred source costs one
+ * request, not two.
  */
-export function newerQuote<Q extends { priceDate: string }>(first: Q | null, second: Q | null): Q | null {
-  if (!first) return second;
-  if (!second) return first;
-  return second.priceDate > first.priceDate ? second : first;
+export async function firstAvailable<Q>(
+  preferred: () => Promise<Q | null>,
+  fallback: () => Promise<Q | null>,
+): Promise<Q | null> {
+  return (await preferred()) ?? (await fallback());
 }
