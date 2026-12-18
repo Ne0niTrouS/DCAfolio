@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   cooldownRemainingMinutes,
+  SYNC_COOLDOWN_MINUTES,
   parseMarketState,
   parseQuote,
   quoteUrl,
@@ -192,12 +193,14 @@ describe('cooldownRemainingMinutes', () => {
   });
 
   it('blocks a fetch moments after the last one', () => {
-    expect(cooldownRemainingMinutes('2026-08-27T11:59:00.000Z', now)).toBe(14);
-    expect(cooldownRemainingMinutes('2026-08-27T11:50:00.000Z', now)).toBe(5);
+    expect(cooldownRemainingMinutes('2026-08-27T11:59:00.000Z', now)).toBe(4);
+    expect(cooldownRemainingMinutes('2026-08-27T11:57:30.000Z', now)).toBe(3);
   });
 
   it('allows a fetch once the full cooldown has passed', () => {
-    expect(cooldownRemainingMinutes('2026-08-27T11:45:00.000Z', now)).toBe(0);
+    // Five minutes, as the owner chose on 2026-12-18 (context.md §8.1).
+    expect(SYNC_COOLDOWN_MINUTES).toBe(5);
+    expect(cooldownRemainingMinutes('2026-08-27T11:55:00.000Z', now)).toBe(0);
     expect(cooldownRemainingMinutes('2026-08-27T10:00:00.000Z', now)).toBe(0);
   });
 

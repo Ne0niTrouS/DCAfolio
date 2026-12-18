@@ -217,11 +217,12 @@ cost are always real — they come from your own transactions.
 
 The dashboard's market strip carries a **Sync prices** button. It invokes the `market-data` Edge
 Function, which fetches only the assets you actually hold — Thai stocks from Yahoo, gold from Hua
-Seng Heng, mutual funds from the SEC Open API — writes one price per asset and day, and reports
+Seng Heng, mutual funds from the SEC Open API and, for SCBAM funds, SCBAM's own NAV file — writes one price per asset and day, and reports
 what it achieved: how many were updated and how many were not, and why. Every run is recorded in
 `price_sync_logs`. A refresh that fetched nothing must not read like one that worked.
 
-The browser never calls the provider itself. A **15-minute cooldown is enforced inside the
+Prices are fetched when the Sync button is pressed and each time the dashboard is opened. The
+browser never calls the provider itself. A **5-minute cooldown is enforced inside the
 function**, not by disabling the button: a page-reload loop presses nothing and would otherwise
 reach the provider on every load. A refused call comes back as "prices are recent, try again in
 *n* minutes".

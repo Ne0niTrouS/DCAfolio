@@ -37,7 +37,7 @@ import {
   daysBefore,
   describeFailures,
   maxChangeFor,
-  newerQuote,
+  firstAvailable,
   priceInRange,
   priceIsPlausible,
   syncStatus,
@@ -300,9 +300,9 @@ async function fetchScbamNav(asset: HeldAsset, now: Date): Promise<Quote | null>
 }
 
 /**
- * Mutual funds: NAV per unit from the SEC Open API and, for SCBAM funds, from
- * SCBAM's own site, which publishes the same NAV a day or more sooner. The
- * later NAV date wins; on the same date the SEC, as the official source, does.
+ * Mutual funds: NAV per unit. An SCBAM fund is always priced from SCBAM's own
+ * site, the figure the SCB app shows, as the owner chose on 2026-12-18; the SEC
+ * is asked only when SCBAM has nothing. Every other fund comes from the SEC.
  */
 async function fetchFunds(assets: HeldAsset[], now: Date): Promise<ClassResult> {
   const quotes: Record<string, Quote | null> = {};
@@ -325,14 +325,20 @@ async function fetchFunds(assets: HeldAsset[], now: Date): Promise<ClassResult> 
       return;
     }
 
-    if (key) providers.add(SEC_PROVIDER_ID);
-    if (hasScbam) providers.add(SCBAM_PROVIDER_ID);
+    // Logged as the sources actually asked, so a sync log reading `sec` for an
+    // SCBAM fund says SCBAM had nothing that run.
+    const fromScbam = async () => {
+      if (!hasScbam) return null;
+      providers.add(SCBAM_PROVIDER_ID);
+      return await fetchScbamNav(asset, now);
+    };
+    const fromSec = async () => {
+      if (!key) return null;
+      providers.add(SEC_PROVIDER_ID);
+      return await fetchSecNav(asset, key, start, today, now);
+    };
 
-    const [sec, scbam] = await Promise.all([
-      key ? fetchSecNav(asset, key, start, today, now) : Promise.resolve(null),
-      hasScbam ? fetchScbamNav(asset, now) : Promise.resolve(null),
-    ]);
-    quotes[asset.symbol] = newerQuote(sec, scbam);
+    quotes[asset.symbol] = await firstAvailable(fromScbam, fromSec);
   });
 
   return { quotes, notConfigured, providers: [...providers] };

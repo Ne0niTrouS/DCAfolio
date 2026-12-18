@@ -1277,3 +1277,49 @@ chosen over the SEC's 2026-12-08.
 
 **Outcome (verified 2026-12-14)**: typecheck ✅ · lint ✅ · 803 tests ✅ · build ✅.
 **Unverified until deployed**: the function reaching `scbam.com` from Supabase.
+
+## PHASE 32 — Sync on Every Visit
+
+The owner wants prices fetched whenever Sync is pressed or the dashboard is opened. The server
+refused a second sync within 15 minutes, and the automatic sync ran once after sign-in only. On
+2026-12-18 the owner chose a 5-minute minimum gap over none, keeping the guard `context.md` §8.1
+puts between a reload loop and the accepted-risk sources.
+
+- `SYNC_COOLDOWN_MINUTES` is 5.
+- `useAutoSyncOnVisit` replaces the sign-in sync. It runs from the dashboard and starts the
+  page's own sync, so the status strip shows it as if the button had been pressed.
+- `sync-marker.ts`: the `localStorage` marker now records every attempt, pressed or automatic,
+  so a visit within five minutes of the last attempt asks nothing.
+
+Supersedes the Phase 17 note that auto-sync runs once after signing in.
+
+**Tests**: `use-auto-sync.test.tsx`, `DashboardPage.test.tsx`, `yahoo.test.ts` (the new cases
+failed first; the dashboard case fails with the hook removed).
+
+**Outcome (verified 2026-12-18)**: typecheck ✅ · lint ✅ · 810 tests ✅ · build ✅.
+
+## PHASE 33 — SCBAM First
+
+On 2026-12-18 the owner chose SCBAM's NAV over the SEC's for SCBAM funds, always: it is the
+figure the SCB app shows. Phase 31 took the later NAV date and the SEC on a tie. Now
+`market-data` asks SCBAM first and the SEC only when SCBAM has nothing (`firstAvailable` in
+`_shared/prices.ts`, replacing `newerQuote`), so a working SCBAM costs one request. The sync log
+names only the sources actually asked: an SCBAM fund logged as `sec` means SCBAM failed that run.
+
+**Tests**: `scbam.test.ts` (four new cases failed first). Live, 2026-12-18: SCBS&P500A 34.4492
+and SCBNDQ(A) 14.5229, both 2026-12-15 from SCBAM, with no SEC request.
+
+**Outcome (verified 2026-12-18)**: typecheck ✅ · lint ✅ · 811 tests ✅ · build ✅.
+
+## PHASE 34 — Choose the Type of Asset First
+
+The purchase form listed every asset in one search box under the label "หุ้น", so a fund or
+gold looked like a stock. It now asks for the type first, หุ้นไทย · กองทุนรวม · ทองคำ, and
+lists only assets of that type, labelled and searched for that type. Choosing gold selects the
+gold bar at once, since it is the only one. Changing type clears an asset of another type, and an
+edit opens on the type of the asset bought.
+
+**Tests**: `TransactionForm.test.tsx` (six new cases failed first), `dialogs.test.tsx`.
+
+**Outcome (verified 2026-12-18)**: typecheck ✅ · lint ✅ · 817 tests ✅ · build ✅. Not yet
+looked at in a browser.

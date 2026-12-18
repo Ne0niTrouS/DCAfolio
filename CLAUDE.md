@@ -91,7 +91,8 @@ In scope for V2:
   - Thai mutual funds — NAV per unit from the SEC Open API (`api.sec.or.th`, official, needs a
     subscription key held as an Edge Function secret), and for SCBAM funds also from the NAV file
     on `scbam.com`, which is a day or more sooner (accepted risk, `context.md` §8.5, approved
-    2026-12-14). The later NAV date wins.
+    2026-12-14). An SCBAM fund is always priced from SCBAM; the SEC is its fallback
+    (owner's choice, 2026-12-18).
   - Gold bar 96.5% — held in **baht-weight (บาททองคำ)**, valued at the **Gold Traders
     Association buying price** (`BidAssociation`) read from Hua Seng Heng's price API
     (accepted risk, `context.md` §8.2).

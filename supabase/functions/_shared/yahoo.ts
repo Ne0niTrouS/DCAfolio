@@ -29,7 +29,7 @@ export const EXPECTED_CURRENCY = 'THB';
  * every click burns an unmetered but very much finite welcome, and a browser
  * reload loop would do it unattended.
  */
-export const SYNC_COOLDOWN_MINUTES = 15;
+export const SYNC_COOLDOWN_MINUTES = 5;
 
 /**
  * Browser User-Agent, required rather than cosmetic.

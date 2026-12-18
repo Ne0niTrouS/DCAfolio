@@ -62,7 +62,7 @@ describe('TransactionDialog', () => {
 
     expect(screen.getByRole('dialog')).toHaveAccessibleName(phrase('purchase.addTitle'));
 
-    await pickOption(phrase('purchase.stock'), /^CPALL/);
+    await pickOption(phrase('purchase.asset.thai_stock'), /^CPALL/);
     await userEvent.type(screen.getByLabelText(phrase('purchase.investedAmount')), '12500');
     await userEvent.type(screen.getByLabelText(phrase('received.share')), '200');
     await userEvent.click(screen.getByRole('button', { name: phrase('common.addPurchase') }));
@@ -106,7 +106,7 @@ describe('TransactionDialog', () => {
     const onClose = vi.fn();
     renderWithQuery(<TransactionDialog stocks={STOCKS} today={TODAY} onClose={onClose} />);
 
-    await pickOption(phrase('purchase.stock'), /^CPALL/);
+    await pickOption(phrase('purchase.asset.thai_stock'), /^CPALL/);
     await userEvent.type(screen.getByLabelText(phrase('purchase.investedAmount')), '12500');
     await userEvent.type(screen.getByLabelText(phrase('received.share')), '200');
     await userEvent.click(screen.getByRole('button', { name: phrase('common.addPurchase') }));

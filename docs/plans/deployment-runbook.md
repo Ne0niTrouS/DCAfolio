@@ -360,7 +360,7 @@ Work through every line. Record the result; do not assume.
 | 4 | Reload the page | Still signed in — no login flash |
 | 5 | Add a purchase (CPALL, ฿12,500, 200 shares) | Form shows `฿62.50/share` before you submit; takes under 30 seconds |
 | 6 | Dashboard | Total Invested `฿12,500.00`; value/profit show `—` until prices exist |
-| 7 | Press **Sync prices** on the dashboard | A real price appears, provider `yahoo`; pressing again within 15 minutes reports the cooldown instead of refetching |
+| 7 | Press **Sync prices** on the dashboard | A real price appears, provider `yahoo`; pressing again within 5 minutes reports the cooldown instead of refetching |
 | 8 | Stock detail (`/stocks/CPALL`) | Shares 200, average cost `฿62.50`, purchase history listed |
 | 9 | Edit the purchase to ฿13,000 | Average cost becomes `฿65.00` immediately |
 | 10 | Delete it | Confirmation names the stock, date, amount and shares, and says the portfolio will be recalculated |

@@ -190,7 +190,8 @@ What that decision does **not** relax:
 - **The browser never calls the provider.** All requests are made by the `market-data` Edge
   Function, which keeps the reader's own address out of it and leaves one auditable caller.
 - **Request volume stays small and deliberate.** Only held symbols are fetched, and a cooldown
-  (`SYNC_COOLDOWN_MINUTES`, 15) stands between the refresh button and the provider so that a
+  (`SYNC_COOLDOWN_MINUTES`, 5 since 2026-12-18, when the owner chose to sync on every press and
+  every dashboard visit; 15 before) stands between the refresh button and the provider so that a
   reload loop cannot turn into a request flood.
 - The provider stays behind `MarketDataProvider`. Withdrawing this decision means setting
   `MARKET_DATA_PROVIDER=mock` and changes nothing else.
@@ -249,8 +250,9 @@ Accepted by the owner on **2026-12-14**, on the same footing as §8.2.
   commercial purposes** without written permission. Reading the NAV of funds the owner holds,
   for a private single-user tracker, is weighed and accepted as a risk; **DCAfolio never
   republishes it.**
-- It is a second source, never the only one: the SEC is still asked, the later NAV date wins,
-  and on the same date the SEC does. If the file fails, the SEC's price stands.
+- For an SCBAM fund it is the **preferred** source, as the owner chose on 2026-12-18: its NAV is
+  the figure the SCB app shows. The SEC is asked only when SCBAM has nothing, so a failing file
+  still leaves the fund priced.
 - Only SCBAM funds, marked by `stocks.amc_nav_code`. The same limits as §8.1 apply: server-side
   only, held assets only, never fabricated.
 

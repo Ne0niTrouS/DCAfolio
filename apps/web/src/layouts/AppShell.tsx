@@ -16,7 +16,6 @@ import {
 } from '@/components/icons';
 import { mapAuthError } from '@/features/auth/auth-errors';
 import { useAuth } from '@/features/auth/use-auth';
-import { useAutoSyncOnLogin } from '@/features/market-data/use-auto-sync';
 import type { TranslationKey } from '@/i18n/en';
 import { useLanguage } from '@/i18n/use-language';
 import { useDismiss } from '@/lib/use-dismiss';
@@ -138,10 +137,6 @@ export function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const pageTitle = usePageTitle();
 
-  // Once per sign-in, not once per visit to the dashboard: this shell stays
-  // mounted while navigating, and the marker it keeps covers a page reload.
-  useAutoSyncOnLogin();
-
   async function handleSignOut() {
     setSignOutError(null);
     try {
@@ -246,7 +241,6 @@ export function AppShell() {
           ))}
         </nav>
       </div>
-
     </div>
   );
 }
