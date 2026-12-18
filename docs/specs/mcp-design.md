@@ -1,14 +1,17 @@
 # DCAfolio — Local MCP Server Design
 
-Status: approved by the owner 2026-12-18 · Scope: [`CLAUDE.md`](../../CLAUDE.md) §3.5 ·
-Plan: [`implementation-plan.md`](../plans/implementation-plan.md) Phases 35–37
+Status: local server approved by the owner 2026-12-18; remote server (§8) approved the same
+day, design awaiting approval · Scope: [`CLAUDE.md`](../../CLAUDE.md) §3.5 ·
+Plan: [`2026-12-18-local-mcp-plan.md`](../plans/2026-12-18-local-mcp-plan.md)
 
 ---
 
 ## 1. Intent
 
-The owner wants Claude (Claude Desktop, Claude Code) to read their DCAfolio portfolio and analyse
-it, without exporting a file and pasting it into a chat. Every figure Claude sees must be the
+The owner wants Claude to read their DCAfolio portfolio and analyse it, without exporting a file
+and pasting it into a chat: Claude Desktop and Claude Code through a local server, and Claude Duet
+(a cloud agent on the web, mobile and Mac that uses the connectors of the owner's Claude account)
+through a remote one (§8). Every figure Claude sees must be the
 figure the dashboard shows: the same positions, the same average cost, the same "no price, no
 loss" rule, the same staleness judgement.
 
@@ -24,8 +27,6 @@ loss" rule, the same staleness judgement.
 
 **Non-goals (this round)**
 
-- A remote / hosted MCP endpoint, OAuth, or use from claude.ai or the mobile app (that is
-  "phase B", not approved).
 - Any write: no adding purchases, dividends or prices through MCP.
 - Triggering a price sync. The server reads the cache the Edge Function wrote.
 - Investment advice logic inside the server. Analysis is Claude's job; the server serves facts.
@@ -156,3 +157,108 @@ look at; they hold no figures.
 ## 7. Left to the builder
 
 File layout inside `apps/mcp`, the exact JSON key order, and prompt wording.
+
+---
+
+## 8. Remote server (for Claude Duet and claude.ai)
+
+### 8.1 Why
+
+Claude Duet runs on Anthropic's cloud, not on the owner's computer, and uses "the memory, skills,
+and connectors you've set up in Claude". A local stdio server cannot reach it. A **custom
+connector** on the owner's Claude account can: a remote MCP server reachable over the public
+internet on port 443, signed into with OAuth. Whether Duet exposes a custom connector with full
+features is not documented ("Some connectors … have limited features in Claude Duet"); it is
+verified at the end, in claude.ai first and then in Duet.
+
+### 8.2 Approaches considered
+
+| Approach | Trade-off | Verdict |
+| --- | --- | --- |
+| **Vercel Function in this project** (`/api/mcp`), OAuth by **Supabase Auth's OAuth 2.1 server** | Same domain as the web app; no new account; Supabase issues and checks the tokens, so no auth code of ours stores secrets | **Chosen** |
+| Supabase Edge Function | Deno, different toolchain from `packages/*` (Node + TS source) | Rejected — the packages would need a Deno build |
+| Cloudflare Worker + `workers-oauth-provider` | Mature OAuth library, but a second host and our own token store | Rejected — more moving parts for one user |
+| `mcp-handler` (Vercel) | Needs the MCP SDK v2 packages and zod 4 | Rejected — SDK 1.32's `WebStandardStreamableHTTPServerTransport` already serves a Web `Request → Response` handler, one SDK for both servers |
+| URL with a secret token, no sign-in | Trivial | Rejected — a leaked URL is the whole portfolio |
+
+### 8.3 Sign-in flow
+
+```
+Claude ──► https://dcafolio.vercel.app/api/mcp            401 + WWW-Authenticate (resource_metadata)
+Claude ──► /.well-known/oauth-protected-resource          { resource, authorization_servers: [<supabase>/auth/v1] }
+Claude ──► <supabase>/.well-known/oauth-authorization-server/auth/v1   (metadata, DCR endpoint)
+Claude ──► registers itself (DCR), redirect https://claude.ai/api/mcp/auth_callback
+Owner  ──► <supabase>/auth/v1/oauth/authorize → https://dcafolio.vercel.app/oauth/consent?authorization_id=…
+           (signs in if needed, sees "Claude wants to read your DCAfolio portfolio", Approve / Deny)
+Claude ◄── code → token (PKCE) → calls /api/mcp with Authorization: Bearer <Supabase access token>
+```
+
+Owner's one-time settings, documented in the runbook (not code):
+
+- Supabase → Authentication → **OAuth Server**: enable; allow dynamic client registration;
+  authorization path `/oauth/consent` on the Site URL `https://dcafolio.vercel.app`.
+- Vercel: the project builds from this repository with an empty Root Directory, so `vercel.json`
+  and `/api` are seen (today they are not — §8.7).
+
+### 8.4 Consent page (`apps/web`, route `/oauth/consent`)
+
+- Protected route: a signed-out owner goes to `/login` and comes back to the same URL.
+- Calls `supabase.auth.oauth.getAuthorizationDetails(authorization_id)`. A redirect answer means
+  consent was given before: go there at once. Otherwise show the client name, that access is
+  **read-only portfolio data**, and Approve / Deny, which call `approveAuthorization` /
+  `denyAuthorization`.
+- All text through `t()`, Thai and English. Missing or unknown `authorization_id` → error state.
+- CSP unchanged: the page talks only to Supabase.
+
+### 8.5 The endpoint (`api/mcp.ts` → code in `apps/mcp/src/http.ts`)
+
+- `export async function POST/GET/DELETE(request: Request): Promise<Response>` — a Vercel Function
+  in the Node runtime. **Stateless**: a new `McpServer` and
+  `WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })`
+  per request; no session store, no Redis.
+- Token check before anything else: no `Authorization: Bearer` → `401` with
+  `WWW-Authenticate: Bearer resource_metadata="https://dcafolio.vercel.app/.well-known/oauth-protected-resource"`.
+  The token is verified by Supabase itself (`auth.getUser(token)`); a rejected token → the same
+  401. A verified token builds a per-request client with the anon key and
+  `Authorization: Bearer <token>`, so every query runs under RLS as the owner.
+- The same `createServer` and tool handlers as the local server (§5.3); only the transport and the
+  client source differ.
+- `api/oauth-protected-resource.ts` answers the RFC 9728 document; `vercel.json` rewrites
+  `/.well-known/oauth-protected-resource` to it, ahead of the SPA fallback.
+- Server env on Vercel: `SUPABASE_URL`, `SUPABASE_ANON_KEY` (public values; no `VITE_` needed
+  at runtime), `MCP_RESOURCE_URL=https://dcafolio.vercel.app/api/mcp`. **No service-role key.**
+- No CORS headers: Claude calls from its servers, not from a browser.
+
+### 8.6 Defence in depth
+
+- The OAuth token is a full user token: through PostgREST it could also write. The tools never
+  write, but Claude holds the token. If the issued token carries a `client_id` claim (to verify
+  on the live project), a migration adds `RESTRICTIVE` policies on `transactions`, `dividends`
+  and `profiles` for `INSERT/UPDATE/DELETE` that require `auth.jwt() ->> 'client_id' IS NULL`,
+  making OAuth tokens read-only in the database itself. If it does not, this is recorded as an
+  accepted risk in `context.md`.
+- The owner can revoke Claude's access from the consent page's grant list
+  (`auth.oauth.listGrants` / `revokeGrant`) or from Claude's connector settings.
+- Sign-up stays off (Phase 24 allowlist), so the OAuth flow cannot create a new user.
+
+### 8.7 Prerequisite found on 2026-12-18
+
+The live Vercel deployment serves `/` but answers 404 on `/history` and sends no CSP: it does
+not read `vercel.json`, most likely because the project is linked to a Vercel-made copy of the
+repository or its Root Directory is `apps/web`. `/api/mcp` would be missing for the same reason,
+so this is fixed first.
+
+### 8.8 Testing
+
+- `http.test.ts`: no token → 401 with the `resource_metadata` challenge; rejected token → 401;
+  valid token → `tools/list` over the Web transport returns the eight read-only tools, and the
+  Supabase client was built with that bearer token (mocked `auth.getUser`, recording client).
+- `oauth-protected-resource.test.ts`: the document names the resource and the Supabase issuer.
+- `OAuthConsentPage.test.tsx`: shows client name; approve and deny call the right API; an
+  already-consented answer redirects; missing id shows the error state; signed-out redirects to
+  login and back.
+- `security-headers.test.ts`: the `.well-known` rewrite precedes the SPA fallback.
+- Database test (PGlite) for §8.6 if the claim exists: an OAuth-claimed JWT can select but not
+  insert, update or delete.
+- Unverifiable here and reported as such: the live OAuth round trip, claude.ai's connector, and
+  Duet.
