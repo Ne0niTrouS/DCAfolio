@@ -895,13 +895,18 @@ are never evidence of completion.
 | Component | Target | Tier |
 | --- | --- | --- |
 | Source | GitHub | Free |
-| Web app | Cloudflare Pages | Free |
+| Web app | Cloudflare Pages (or Vercel, or IIS) | Free |
 | Database / Auth / Functions | Supabase | Free |
 
 **Cloudflare Pages** — build command `npm run build`, output directory `apps/web/dist`, Node 22.
 A SPA fallback (`/* → /index.html`, 200) is required for client-side routing.
 Environment variables set in the Pages dashboard: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
 Both are browser-public by design; no other variable is exposed to the client.
+
+**Vercel (alternative)** — `vercel.json` at the repository root sets the same build, output
+directory, SPA fallback and security headers, because Vercel ignores `_headers` and
+`_redirects`. The `VITE_*` variables are set as *Config*, not *Secret*: they are public.
+A test keeps its Content-Security-Policy identical to Cloudflare's and IIS's.
 
 **Supabase** — migrations applied via the Supabase CLI (`supabase db push`); the Edge Function
 deployed with `supabase functions deploy market-data`; provider secrets set with

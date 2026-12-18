@@ -53,7 +53,8 @@ Authentication (login, logout, forgot password, session persistence, protected r
 stock master (Thai SET), transactions (create/read/update/delete + search/filter),
 portfolio calculation, dashboard, stock detail, history, market data behind a provider
 abstraction with cache + stale indication, CSV/XLSX export, responsive mobile-first UI,
-tests, deployment to GitHub + Cloudflare Pages + Supabase.
+tests, deployment to GitHub + Cloudflare Pages + Supabase (Vercel and IIS are supported
+alternatives for the static front end; their headers are kept identical by a test).
 
 ### 3.2 Explicitly out of scope for V1
 

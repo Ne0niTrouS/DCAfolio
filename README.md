@@ -92,7 +92,7 @@ unchanged.
 | Money math | decimal.js |
 | Export | write-excel-file (XLSX), hand-built CSV |
 | Tests | Vitest 4, React Testing Library, PGlite for database tests |
-| Hosting | Cloudflare Pages |
+| Hosting | Cloudflare Pages (Vercel and IIS also supported) |
 
 TypeScript is pinned to 5.9 because `typescript-eslint` does not yet support 6+.
 
@@ -303,6 +303,13 @@ Exports are built from the RLS-filtered query, so they can only ever contain you
 GitHub → Cloudflare Pages → Supabase, all on free tiers. Follow
 [`docs/plans/deployment-runbook.md`](docs/plans/deployment-runbook.md), which covers the build
 settings, the SPA fallback, the auth redirect URLs and a 17-point production verification list.
+
+### Hosting on Vercel instead
+
+`vercel.json` already holds the build settings, the SPA fallback and the security headers, so
+importing the repository into Vercel needs only the three `VITE_*` environment variables, set as
+type **Config** (they are public by design; Vercel's warning about the prefix is expected).
+Step 6c of the runbook has the details.
 
 ### Hosting on IIS instead
 

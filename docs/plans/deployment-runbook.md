@@ -339,6 +339,51 @@ not a real file — which is why the module is still the better answer.
 
 ---
 
+## Step 6c — Vercel (alternative to Cloudflare Pages)
+
+Use this instead of Step 6 to host the front end on Vercel. As with IIS, Supabase stays where it
+is; Vercel serves only `apps/web/dist`. The Hobby plan is free for personal, non-commercial use.
+
+`vercel.json` at the repository root carries everything Cloudflare reads from `_headers` and
+`_redirects`, which Vercel ignores: the install and build commands, the output directory, the
+SPA fallback and the same security headers. A test fails if its Content-Security-Policy differs
+from the Cloudflare one.
+
+**Add New → Project → Import** the repository, then:
+
+| Setting | Value |
+| --- | --- |
+| Framework preset | Vite (the `vercel.json` values override it) |
+| Root directory | *(leave empty — this is a monorepo root build)* |
+| Node.js version | 22.x (Settings → Build and Deployment) |
+
+**Settings → Environment Variables**, each of type **Config**, for Production and Preview:
+
+| Key | Value |
+| --- | --- |
+| `VITE_SUPABASE_URL` | your project URL |
+| `VITE_SUPABASE_ANON_KEY` | your anon (or publishable) key |
+| `VITE_MARKET_DATA_PROVIDER` | `yahoo` |
+
+Vercel warns that a `VITE_` variable cannot be a Secret. That is correct and expected: Vite puts
+these three into the browser bundle on purpose, and they are public by design. Do not drop the
+prefix to silence the warning — the app then fails at startup — and never add the
+`service_role` key here.
+
+The variables are baked in at build time, so **Redeploy** after changing any of them.
+
+**Verify:** the deployment succeeds; opening `https://<project>.vercel.app/history` directly
+loads the app rather than a 404; and
+
+```bash
+curl -sI https://<project>.vercel.app/ | grep -i content-security-policy
+```
+
+prints the policy. Then set the Supabase Site URL and redirect URL (Step 4.3) to the Vercel
+domain.
+
+---
+
 ## Step 7 — Close the loop on auth URLs
 
 Go back to **Supabase → Authentication → URL Configuration** and set:
@@ -383,6 +428,7 @@ end-to-end proof through GoTrue and PostgREST.
 | --- | --- | --- |
 | Supabase | Project pauses after ~1 week of inactivity; 500 MB database; 5 GB egress | A paused project makes the app fail to sign in until you resume it from the dashboard. Opening the app weekly avoids this. |
 | Cloudflare Pages | 500 builds/month; unlimited bandwidth | One build per push. Nowhere near the limit for personal use. |
+| Vercel Hobby (if used) | Personal, non-commercial use; monthly bandwidth and build-minute caps | One person's portfolio is far below them. |
 | GitHub | Unlimited private repositories | No limit that matters here. |
 
 Nothing in V1 requires a paid plan. Optional future costs — a custom domain, a paid market-data
@@ -392,7 +438,8 @@ feed, a Supabase paid tier if usage grows — are explicit decisions, not defaul
 
 ## Rollback
 
-- **Web**: Cloudflare Pages keeps every deployment. *Deployments → … → Rollback*.
+- **Web**: Cloudflare Pages keeps every deployment. *Deployments → … → Rollback*. On Vercel,
+  *Deployments → … → Promote to Production* on an earlier deployment.
 - **Database**: migrations are forward-only. To undo a schema change, write a new migration.
   Never edit the production schema by hand.
 - **Code**: `git revert <sha>` and push; Pages rebuilds automatically.
