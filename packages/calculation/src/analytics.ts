@@ -2,7 +2,7 @@ import type { AssetClass } from '@dcafolio/shared';
 
 import { add, multiply, parseDecimal, roundMoney } from './decimal';
 import type { Position, PurchaseInput } from './portfolio';
-import { allocationPercent, netAmounts, sumMoney } from './primitives';
+import { allocationPercent, netAmounts, profitLoss, sumMoney } from './primitives';
 
 export type ClassAllocation = {
   assetClass: AssetClass;
@@ -130,4 +130,32 @@ export function valueSeries(holdings: readonly HoldingHistory[]): ValuePoint[] {
       value: complete ? roundMoney(value) : null,
     };
   });
+}
+
+/** One day of the profit/loss chart. */
+export type ProfitPoint = {
+  date: string;
+  /** Value minus invested, to the satang; `null` on a day without a value. */
+  profit: string | null;
+};
+
+/**
+ * Unrealised profit or loss for each day of a value series.
+ *
+ * A day without a value has no profit either: reading it as zero value would
+ * draw a total loss that never happened.
+ */
+export function profitSeries(points: readonly ValuePoint[]): ProfitPoint[] {
+  return points.map((point) => ({
+    date: point.date,
+    profit: profitLoss(point.value, point.invested),
+  }));
+}
+
+/** Grams in one baht-weight of 96.5% gold bar, the Thai trade standard. */
+export const GRAMS_PER_BAHT_WEIGHT = '15.244';
+
+/** A gold-bar quantity in baht-weight, restated in grams to two decimals. */
+export function bahtWeightToGrams(bahtWeight: string): string {
+  return roundMoney(multiply(parseDecimal(bahtWeight, 'bahtWeight'), GRAMS_PER_BAHT_WEIGHT));
 }
