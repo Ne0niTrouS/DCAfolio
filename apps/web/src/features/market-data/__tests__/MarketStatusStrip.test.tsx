@@ -25,6 +25,33 @@ function syncButton() {
 }
 
 describe('MarketStatusStrip', () => {
+  it('names every source in use, not only the newest', () => {
+    render(
+      <MarketStatusStrip
+        prices={[
+          price({ symbol: 'PTT', provider: 'yahoo' }),
+          price({ symbol: 'SCBS&P500A', provider: 'scbam' }),
+          price({ symbol: 'GOLD965', provider: 'huasengheng' }),
+          price({ symbol: 'LH', provider: 'yahoo' }),
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        phrase('market.source', { source: 'Yahoo Finance · SCBAM · Hua Seng Heng' }),
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('names a typed-in price as such', () => {
+    render(<MarketStatusStrip prices={[price({ provider: 'manual' })]} />);
+
+    expect(
+      screen.getByText(phrase('market.source', { source: phrase('manualPrice.sourceName') })),
+    ).toBeInTheDocument();
+  });
+
   it('names the source so a number is never anonymous', () => {
     render(<MarketStatusStrip prices={[price()]} />);
 
@@ -67,7 +94,9 @@ describe('MarketStatusStrip', () => {
   it('offers no refresh when there is nothing to refresh', () => {
     render(<MarketStatusStrip prices={[price()]} />);
 
-    expect(screen.queryByRole('button', { name: phrase('market.sync') })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: phrase('market.sync') }),
+    ).not.toBeInTheDocument();
   });
 
   it('asks for a refresh when the button is pressed', async () => {

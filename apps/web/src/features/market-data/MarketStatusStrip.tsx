@@ -9,6 +9,7 @@ import { useRelativeTime } from '@/i18n/use-relative-time';
 import {
   freshnessOf,
   newestPrice,
+  priceSources,
   providerLabel,
   toneOf,
   type SyncState,
@@ -92,7 +93,11 @@ export function MarketStatusStrip({
 
   const freshness = freshnessOf(prices, failed);
   const latest = newestPrice(prices);
-  const source = providerLabel(latest?.provider ?? null);
+  // A typed-in price is named in the reader's language; a feed by its brand.
+  const sourceName = (provider: string) =>
+    provider === 'manual' ? t('manualPrice.sourceName') : (providerLabel(provider) ?? provider);
+  const sources = priceSources(prices).map(sourceName);
+  const source = sources.length > 0 ? sources.join(' · ') : null;
   const syncing = sync.kind === 'loading';
 
   return (
@@ -191,7 +196,9 @@ function SyncNote({ state }: { state: SyncState }) {
   }
 
   if (state.kind === 'error') {
-    return <StatusLine tone={tone} headline={t('market.syncFailedTitle')} detail={t(state.key)} />;
+    return (
+      <StatusLine tone={tone} headline={t('market.syncFailedTitle')} detail={t(state.key)} />
+    );
   }
 
   if (state.kind === 'skipped') {
@@ -208,7 +215,9 @@ function SyncNote({ state }: { state: SyncState }) {
   return (
     <StatusLine
       tone={tone}
-      headline={t(state.kind === 'partial' ? 'market.syncPartialTitle' : 'market.syncDoneTitle')}
+      headline={t(
+        state.kind === 'partial' ? 'market.syncPartialTitle' : 'market.syncDoneTitle',
+      )}
       detail={counts}
     />
   );
