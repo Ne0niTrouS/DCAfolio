@@ -180,7 +180,7 @@ does not hold, the reset form will refuse every change — safe, and visible at 
 No other finding. Further code review is unlikely to find much before the deploy; the open
 items are the dashboard settings and live checks in the runbook.
 
-## 13. MCP servers (2026-12-18, Phases 35–38)
+## 13. MCP servers (2026-12-18, Phases 37–40)
 
 | Surface | Protection |
 | --- | --- |

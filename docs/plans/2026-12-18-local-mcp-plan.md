@@ -20,21 +20,21 @@
 - `packages/data`: may import `@supabase/supabase-js` and `@dcafolio/*`; no React, no `node:*`.
 - Stdout is the protocol; anything logged goes to stderr.
 - Named exports only; `kebab-case.ts` files; no `any`.
-- Each phase ends with `npm run typecheck && npm run lint && npm test && npm run build`, plus `npm run build --workspace @dcafolio/mcp` from Phase 36 on.
+- Each phase ends with `npm run typecheck && npm run lint && npm test && npm run build`, plus `npm run build --workspace @dcafolio/mcp` from Phase 38 on.
 
 ## Review Focus
 
-1. A holding with no price at all → `list_holdings` shows `currentValue: null`, `priceStatus: "missing"`, and the summary says `hasIncompletePricing: true` (Task 36.2).
-2. A symbol typed in lower case or with spaces (`" scbs&p500a "`) → resolves to the same asset; an unknown one is an error naming it (Task 36.2).
-3. The session file is missing, unreadable JSON, or its refresh token was revoked → every tool answers "not signed in — run npm run mcp:login", and nothing crashes the process (Task 36.1).
-4. More than 1,000 purchases or prices → still all counted (paging via `fetchAll`, kept by Task 35.1; `total` in `list_transactions` counts all rows before `limit`, Task 36.2).
-5. `from` later than `to`, or a malformed date → a clear input error, not an empty list that reads as "no purchases" (Task 36.2).
+1. A holding with no price at all → `list_holdings` shows `currentValue: null`, `priceStatus: "missing"`, and the summary says `hasIncompletePricing: true` (Task 38.2).
+2. A symbol typed in lower case or with spaces (`" scbs&p500a "`) → resolves to the same asset; an unknown one is an error naming it (Task 38.2).
+3. The session file is missing, unreadable JSON, or its refresh token was revoked → every tool answers "not signed in — run npm run mcp:login", and nothing crashes the process (Task 38.1).
+4. More than 1,000 purchases or prices → still all counted (paging via `fetchAll`, kept by Task 37.1; `total` in `list_transactions` counts all rows before `limit`, Task 38.2).
+5. `from` later than `to`, or a malformed date → a clear input error, not an empty list that reads as "no purchases" (Task 38.2).
 
 ---
 
-## PHASE 35 — Shared Data Layer
+## PHASE 37 — Shared Data Layer
 
-### Task 35.1: Create `packages/data` and move the queries into it
+### Task 37.1: Create `packages/data` and move the queries into it
 
 **Files:**
 - Create: `packages/data/package.json` (`@dcafolio/data`, exports `"."` → `./src/index.ts`, `"./testing"` → `./src/testing/supabase-mock.ts`; dependency `@supabase/supabase-js` at the web app's version; `typecheck` script), `packages/data/tsconfig.json` (extends base; `types: ["node"]` only for tests is not needed — keep base)
@@ -77,9 +77,9 @@ it('reads through the client it is given, not a global one', async () => {
 
 ---
 
-## PHASE 36 — The MCP Server
+## PHASE 38 — The MCP Server
 
-### Task 36.1: Session file and signed-in client
+### Task 38.1: Session file and signed-in client
 
 **Files:**
 - Create: `apps/mcp/package.json` (`@dcafolio/mcp`, `"type": "module"`, deps `@dcafolio/data`, `@dcafolio/calculation`, `@dcafolio/shared`, `@supabase/supabase-js`, `@modelcontextprotocol/sdk`, `zod`; devDep `rolldown` pinned to the version Vite resolved; scripts `typecheck`, `build`), `apps/mcp/tsconfig.json` (extends base, `types: ["node"]`)
@@ -128,14 +128,14 @@ Tests use a temp directory from `mkdtemp(join(tmpdir(), 'dcafolio-mcp-'))`.
 - [ ] **Step 4: Run `npx vitest run --project mcp`** — Expected: PASS.
 - [ ] **Step 5: Commit** — `feat: add the mcp session file and signed-in client`.
 
-### Task 36.2: Tool handlers
+### Task 38.2: Tool handlers
 
 **Files:**
 - Create: `apps/mcp/src/portfolio-snapshot.ts`, `apps/mcp/src/symbols.ts`, `apps/mcp/src/tools.ts`
 - Test: `apps/mcp/src/__tests__/tools.test.ts`
 
 **Interfaces:**
-- Consumes: everything from Task 35.1; `computePortfolio`, `allocationByClass`, `valueSeries` from `@dcafolio/calculation`; `rangeStartDate`, `CHART_RANGES`, `bangkokDate` from `@dcafolio/shared`
+- Consumes: everything from Task 37.1; `computePortfolio`, `allocationByClass`, `valueSeries` from `@dcafolio/calculation`; `rangeStartDate`, `CHART_RANGES`, `bangkokDate` from `@dcafolio/shared`
 - Produces:
   - `loadSnapshot(client, now: Date): Promise<{ transactions; prices; dividends; portfolio: Portfolio }>` — the same three fetches and `computePortfolio(toPositionInputs(...))` the dashboard does
   - `class ToolInputError extends Error`
@@ -168,17 +168,17 @@ it('counts stale and missing prices in the sync status', ...);
 - [ ] **Step 4: Run `npx vitest run --project mcp`** — Expected: PASS.
 - [ ] **Step 5: Commit** — `feat: add read-only portfolio tools for the mcp server`.
 
-### Task 36.3: MCP server, prompts and stdio entry
+### Task 38.3: MCP server, prompts and stdio entry
 
 **Files:**
 - Create: `apps/mcp/src/server.ts`, `apps/mcp/src/main.ts`, `apps/mcp/rolldown.config.ts`
 - Test: `apps/mcp/src/__tests__/server.test.ts`
 
 **Interfaces:**
-- Consumes: Task 36.1 `signedInClient`, `NotSignedInError`; Task 36.2 handlers, `ToolInputError`
+- Consumes: Task 38.1 `signedInClient`, `NotSignedInError`; Task 38.2 handlers, `ToolInputError`
 - Produces: `createServer(deps: { getClient: () => Promise<DataClient>; now: () => Date }): McpServer` — registers the eight tools (snake_case names per spec, zod input schemas, `annotations: { readOnlyHint: true }`), and prompts `monthly_review`, `allocation_check`. A handler result becomes `{ content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] }`; `NotSignedInError` / `ToolInputError` become `{ isError: true, content: [{ type: 'text', text: error.message }] }`; any other error → `isError` with `could not read portfolio data: <message>`.
 - `main.ts`: `createServer` with `getClient = () => signedInClient({ path: sessionPath(process.env, homedir()), createClient, now })`, connected to `StdioServerTransport`.
-- `rolldown.config.ts`: inputs `src/main.ts` → `dist/server.js`, `src/cli.ts` → `dist/cli.js` (cli added in 37.1), `platform: 'node'`, format `esm`, everything bundled except `node:*` builtins.
+- `rolldown.config.ts`: inputs `src/main.ts` → `dist/server.js`, `src/cli.ts` → `dist/cli.js` (cli added in 39.1), `platform: 'node'`, format `esm`, everything bundled except `node:*` builtins.
 
 - [ ] **Step 1: Write the failing test** using `InMemoryTransport.createLinkedPair()` and an SDK `Client`:
 
@@ -200,9 +200,9 @@ it('lists the monthly_review and allocation_check prompts', ...);
 
 ---
 
-## PHASE 37 — Sign-in Command and Documentation
+## PHASE 39 — Sign-in Command and Documentation
 
-### Task 37.1: `mcp:login` / `mcp:logout`
+### Task 39.1: `mcp:login` / `mcp:logout`
 
 **Files:**
 - Create: `apps/mcp/src/cli.ts`, `apps/mcp/src/login.ts`
@@ -216,10 +216,10 @@ it('lists the monthly_review and allocation_check prompts', ...);
 - [ ] **Step 2: Run** — FAIL. **Step 3: Implement** (`node:readline/promises`; secret input by muting output). **Step 4: Run** — PASS.
 - [ ] **Step 5: Commit** — `feat: add mcp sign-in and sign-out commands`.
 
-### Task 37.2: Documentation and verification
+### Task 39.2: Documentation and verification
 
 **Files:**
-- Modify: `README.md` (section "Use with Claude": `npm run mcp:login`, Claude Desktop JSON, `claude mcp add dcafolio -- node <repo>/apps/mcp/dist/server.js`, what the tools can read, how to sign out), `docs/plans/implementation-plan.md` (progress rows 35–37 and phase notes with real outcomes), `docs/specs/security-review.md` (session file, read-only, RLS boundary)
+- Modify: `README.md` (section "Use with Claude": `npm run mcp:login`, Claude Desktop JSON, `claude mcp add dcafolio -- node <repo>/apps/mcp/dist/server.js`, what the tools can read, how to sign out), `docs/plans/implementation-plan.md` (progress rows 37–39 and phase notes with real outcomes), `docs/specs/security-review.md` (session file, read-only, RLS boundary)
 
 - [ ] **Step 1:** Write the docs.
 - [ ] **Step 2:** `npm run typecheck && npm run lint && npm test && npm run build && npm run mcp:build` — all pass; record counts.
@@ -230,18 +230,18 @@ Unverifiable here and reported as such: a live Supabase sign-in, and a real Clau
 
 ---
 
-## PHASE 38 — Remote Server for Claude Duet
+## PHASE 40 — Remote Server for Claude Duet
 
-Spec: [`mcp-design.md`](../specs/mcp-design.md) §8. Builds on Tasks 35.1, 36.2 and 36.3
+Spec: [`mcp-design.md`](../specs/mcp-design.md) §8. Builds on Tasks 37.1, 38.2 and 38.3
 (`createServer`). Prerequisite owned by the owner: Vercel reads `vercel.json` (§8.7) and the
 Supabase OAuth server is enabled (§8.3).
 
-### Task 38.1: HTTP handler and protected-resource metadata
+### Task 40.1: HTTP handler and protected-resource metadata
 
 **Files:** Create `apps/mcp/src/http.ts`; Test `apps/mcp/src/__tests__/http.test.ts`
 
 **Interfaces:**
-- Consumes: `createServer(deps)` (36.3), `ClientFactory` (36.1)
+- Consumes: `createServer(deps)` (38.3), `ClientFactory` (38.1)
 - Produces:
   - `type RemoteConfig = { supabaseUrl: string; supabaseAnonKey: string; resourceUrl: string }`
   - `remoteConfigFrom(env: Record<string, string | undefined>): RemoteConfig` — reads `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `MCP_RESOURCE_URL`; throws naming the missing one
@@ -254,7 +254,7 @@ Supabase OAuth server is enabled (§8.3).
 - [ ] **Step 3: Implement** with `WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })`, a fresh server per request.
 - [ ] **Step 4: Run** — PASS. **Step 5: Commit** `feat: serve the mcp tools over streamable http with bearer tokens`.
 
-### Task 38.2: Vercel Functions and routing
+### Task 40.2: Vercel Functions and routing
 
 **Files:** Create `api/mcp.ts` (`export const GET/POST/DELETE = (request: Request) => handleMcpRequest(...)`), `api/oauth-protected-resource.ts`; Modify `vercel.json` (rewrite `/.well-known/oauth-protected-resource` → `/api/oauth-protected-resource` before the SPA fallback), `security-headers.test.ts`, `eslint.config.js`/`tsconfig` coverage for `api/`.
 
@@ -262,14 +262,14 @@ Supabase OAuth server is enabled (§8.3).
 - [ ] **Step 2–4:** run FAIL → add files → run PASS; `npm run typecheck` covers `api/`.
 - [ ] **Step 5: Commit** `feat: expose the mcp endpoint as a vercel function`.
 
-### Task 38.3: Consent page
+### Task 40.3: Consent page
 
 **Files:** Create `apps/web/src/pages/OAuthConsentPage.tsx`; Modify `App.tsx` (protected route `/oauth/consent`, login returns to it), `i18n/en.ts`, `i18n/th.ts`; Test `apps/web/src/pages/__tests__/OAuthConsentPage.test.tsx`
 
 - [ ] **Step 1: Failing tests** (Supabase mocked at the client boundary): shows the client name and "read-only"; Approve calls `approveAuthorization(id)`; Deny calls `denyAuthorization(id)`; an `OAuthRedirect` answer redirects without showing buttons; missing `authorization_id` shows the error state; signed-out visit goes to `/login` and returns.
 - [ ] **Step 2–4:** FAIL → implement → PASS. **Step 5: Commit** `feat: add the oauth consent page for claude connectors`.
 
-### Task 38.4: Read-only OAuth tokens in the database (conditional)
+### Task 40.4: Read-only OAuth tokens in the database (conditional)
 
 Only once a live token shows a `client_id` claim. Migration `0016_oauth_read_only.sql`:
 `RESTRICTIVE` policies `FOR INSERT/UPDATE/DELETE` on `transactions`, `dividends`, `profiles`
@@ -277,7 +277,7 @@ requiring `(auth.jwt() ->> 'client_id') IS NULL`. PGlite test: a JWT with `clien
 its rows and is refused on each write; a normal session still writes. Otherwise record the risk
 in `context.md` instead. Commit `feat: make oauth tokens read-only in the database`.
 
-### Task 38.5: Runbook and verification
+### Task 40.5: Runbook and verification
 
 Runbook step "Connect Claude": enable the OAuth server, DCR, authorization path; Vercel env
 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `MCP_RESOURCE_URL`; add the custom connector in claude.ai;

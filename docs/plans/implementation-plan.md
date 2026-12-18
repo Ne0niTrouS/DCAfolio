@@ -1377,19 +1377,22 @@ looked at in Chromium at 700 px and 1,100 px wide, and with the box open.
 **Outcome (verified 2026-12-18)**: typecheck ✅ · lint ✅ · 841 tests ✅ · build ✅ · calculation
 coverage 100% of statements.
 
-## PHASES 35–38 — MCP Servers
+## PHASES 37–40 — MCP Servers
+
+Numbered 35–38 when merged; renumbered on 2026-12-18 because the dashboard work above had
+already taken 35 and 36. The detailed plan uses the same new numbers.
 
 Approved 2026-12-18 (`CLAUDE.md` §3.5). Detailed plan:
 [`2026-12-18-local-mcp-plan.md`](2026-12-18-local-mcp-plan.md); design:
 [`../specs/mcp-design.md`](../specs/mcp-design.md).
 
-- **35** — every Supabase query, row mapper, the price-status rule and `toPositionInputs` moved
+- **37** — every Supabase query, row mapper, the price-status rule and `toPositionInputs` moved
   from `apps/web` to `packages/data`, taking the client as an argument. Web call sites unchanged.
-- **36** — `apps/mcp`: a session file (0600, atomic, read per call, refreshed a minute early),
+- **38** — `apps/mcp`: a session file (0600, atomic, read per call, refreshed a minute early),
   eight read-only tools over `packages/data` and `packages/calculation`, two prompts, a stdio
   entry bundled by rolldown into `apps/mcp/dist/server.js`.
-- **37** — `npm run mcp:login` / `mcp:logout`; README "Use with Claude".
-- **38** — the same server over Streamable HTTP (stateless, bearer token verified by Supabase),
+- **39** — `npm run mcp:login` / `mcp:logout`; README "Use with Claude".
+- **40** — the same server over Streamable HTTP (stateless, bearer token verified by Supabase),
   as the Vercel Functions `api/mcp.js` and `api/oauth-protected-resource.js`; the consent page
   `/oauth/consent` (ProtectedRoute now keeps the query string); migration 0016 and the two Edge
   Functions refuse writes from OAuth tokens; runbook Step 6d.

@@ -1,6 +1,6 @@
 # DCAfolio — Local MCP Server Design
 
-Status: local and remote servers approved by the owner 2026-12-18; built in Phases 35–38 · Scope: [`CLAUDE.md`](../../CLAUDE.md) §3.5 ·
+Status: local and remote servers approved by the owner 2026-12-18; built in Phases 37–40 · Scope: [`CLAUDE.md`](../../CLAUDE.md) §3.5 ·
 Plan: [`2026-12-18-local-mcp-plan.md`](../plans/2026-12-18-local-mcp-plan.md)
 
 ---
