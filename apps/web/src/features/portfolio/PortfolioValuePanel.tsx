@@ -1,4 +1,4 @@
-import type { ValuePoint } from '@dcafolio/calculation';
+import { profitSeries, type ValuePoint } from '@dcafolio/calculation';
 import { CHART_RANGES, rangeStartDate, type ChartRange } from '@dcafolio/shared';
 import { useMemo, useState } from 'react';
 
@@ -7,6 +7,7 @@ import { TrendUpIcon } from '@/components/icons';
 import { useT } from '@/i18n/use-language';
 
 import { InvestedChart } from './InvestedChart';
+import { ProfitChart } from './ProfitChart';
 import { ValueChart } from './ValueChart';
 import type { InvestedPoint } from './invested-series';
 
@@ -18,8 +19,13 @@ type PortfolioValuePanelProps = {
   today: string;
 };
 
+/** Profit/loss first: it answers "am I up or down" without a subtraction. */
+const VIEWS = ['profit', 'value'] as const;
+type ChartView = (typeof VIEWS)[number];
+
 /**
- * Portfolio value over time, narrowed to 1M / 3M / 6M / 1Y / All.
+ * Profit/loss over time, or value against what was invested, narrowed to
+ * 1M / 3M / 6M / 1Y / All.
  *
  * Value history exists only from the day prices began to be recorded; none is
  * reconstructed for earlier days. Until two days are recorded, the panel shows
@@ -32,7 +38,8 @@ export function PortfolioValuePanel({
 }: PortfolioValuePanelProps) {
   const t = useT();
   const [range, setRange] = useState<ChartRange>('ALL');
-  const title = t('dashboard.valueOverTime');
+  const [view, setView] = useState<ChartView>('profit');
+  const title = t(view === 'profit' ? 'dashboard.profitOverTime' : 'dashboard.valueOverTime');
 
   const valued = valuePoints.filter((point) => point.value !== null);
 
@@ -43,7 +50,7 @@ export function PortfolioValuePanel({
 
   if (valued.length < 2) {
     return (
-      <Panel title={title} icon={<TrendUpIcon />}>
+      <Panel title={t('dashboard.valueOverTime')} icon={<TrendUpIcon />}>
         <p className="mb-3 text-xs text-ink-muted">{t('dashboard.valueHistoryHint')}</p>
         {investedPoints.length >= 2 ? (
           <InvestedChart points={investedPoints} label={t('dashboard.investedOverTime')} />
@@ -61,6 +68,28 @@ export function PortfolioValuePanel({
 
   return (
     <Panel title={title} icon={<TrendUpIcon />}>
+      <div
+        role="group"
+        aria-label={t('dashboard.chartView')}
+        className="mb-2 inline-flex rounded-lg bg-surface-sunken p-0.5"
+      >
+        {VIEWS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={option === view}
+            onClick={() => setView(option)}
+            className={`min-h-8 rounded-md px-3 text-xs font-semibold transition-colors ${
+              option === view
+                ? 'bg-surface-raised text-ink shadow-sm'
+                : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            {t(`dashboard.view.${option}`)}
+          </button>
+        ))}
+      </div>
+
       <div
         role="group"
         aria-label={t('dashboard.range')}
@@ -85,12 +114,20 @@ export function PortfolioValuePanel({
 
       {drawable ? (
         <>
-          <ValueChart
-            points={shown}
-            label={title}
-            valueLabel={t('dashboard.seriesValue')}
-            investedLabel={t('dashboard.seriesInvested')}
-          />
+          {view === 'profit' ? (
+            <ProfitChart
+              points={profitSeries(shown)}
+              label={title}
+              seriesLabel={t('dashboard.view.profit')}
+            />
+          ) : (
+            <ValueChart
+              points={shown}
+              label={title}
+              valueLabel={t('dashboard.seriesValue')}
+              investedLabel={t('dashboard.seriesInvested')}
+            />
+          )}
           {hasGaps ? (
             <p className="mt-2 text-xs text-ink-faint">{t('dashboard.valueGaps')}</p>
           ) : null}
