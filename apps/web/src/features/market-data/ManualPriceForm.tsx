@@ -91,7 +91,7 @@ export function ManualPriceForm({ stockId, unit, today }: ManualPriceFormProps) 
       </h2>
       <p className="text-xs text-ink-muted">{t('manualPrice.hint')}</p>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextField
           label={t('manualPrice.date')}
           type="date"

@@ -100,7 +100,7 @@ export function DashboardPage() {
           </div>
 
           <div
-            className="enter grid gap-4 xl:grid-cols-2"
+            className="enter grid grid-cols-1 gap-4 xl:grid-cols-2"
             style={{ '--enter-delay': '120ms' } as CSSProperties}
           >
             <Panel title={t('dashboard.allocation')} icon={<PieIcon />}>
@@ -126,7 +126,7 @@ export function DashboardPage() {
           </div>
 
           <div
-            className="enter grid gap-4 xl:grid-cols-[2fr_1fr]"
+            className="enter grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
             style={{ '--enter-delay': '180ms' } as CSSProperties}
           >
             <RecentTransactions transactions={transactions} />

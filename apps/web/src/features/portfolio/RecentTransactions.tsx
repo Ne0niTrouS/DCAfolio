@@ -36,7 +36,7 @@ export function RecentTransactions({ transactions }: { transactions: Transaction
         </Link>
       }
     >
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         {/* Named by aria-label rather than a caption: the panel heading already
             says the same words, and a caption would repeat them on screen. */}
         <table

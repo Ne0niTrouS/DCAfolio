@@ -222,7 +222,7 @@ export function AppShell() {
 
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 bg-nav md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 bg-nav pb-[env(safe-area-inset-bottom)] md:hidden"
         >
           {NAV_ITEMS.map((item) => (
             <NavLink
@@ -230,13 +230,13 @@ export function AppShell() {
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) =>
-                `flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors ${
+                `flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-center text-[11px] font-medium leading-tight transition-colors ${
                   isActive ? 'text-accent-bright' : 'text-nav-ink-muted'
                 }`
               }
             >
               <item.icon />
-              {t(item.key)}
+              <span className="line-clamp-2 w-full">{t(item.key)}</span>
             </NavLink>
           ))}
         </nav>
