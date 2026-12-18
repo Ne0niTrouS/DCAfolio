@@ -4,6 +4,7 @@ import {
   formatMoney,
   hasErrors,
   validateTransaction,
+  type AssetClass,
   type Stock,
   type TransactionFieldErrors,
 } from '@dcafolio/shared';
@@ -19,6 +20,9 @@ import { useT } from '@/i18n/use-language';
 import type { TransactionInput } from './mutations';
 
 export type TransactionFormValues = TransactionInput;
+
+/** In the order they are offered: what is bought most often first. */
+const ASSET_CLASSES: readonly AssetClass[] = ['thai_stock', 'mutual_fund', 'gold'];
 
 type TransactionFormProps = {
   stocks: Stock[];
@@ -61,6 +65,12 @@ export function TransactionForm({
   });
   const [fieldErrors, setFieldErrors] = useState<TransactionFieldErrors>({});
 
+  // An edit opens on the type of the asset bought; a new purchase on stocks.
+  const [assetClass, setAssetClass] = useState<AssetClass>(
+    () =>
+      stocks.find((stock) => stock.id === initialValues?.stockId)?.assetClass ?? 'thai_stock',
+  );
+
   const derivedPrice = useMemo(
     () => calculatedPrice(values.investedAmount, values.shares),
     [values.investedAmount, values.shares],
@@ -70,11 +80,24 @@ export function TransactionForm({
   // units or baht-weight. Shares until something is chosen.
   const unit = stocks.find((stock) => stock.id === values.stockId)?.unit ?? 'share';
 
-  // Both the symbol and the Thai name are searchable: "ปตท" finds PTT.
+  // Only the chosen type is listed. Both the symbol and the Thai name are
+  // searchable: "ปตท" finds PTT.
   const stockOptions = useMemo<ComboBoxOption[]>(
-    () => stocks.map((stock) => ({ value: stock.id, label: stock.symbol, hint: stock.nameTh })),
-    [stocks],
+    () =>
+      stocks
+        .filter((stock) => stock.assetClass === assetClass)
+        .map((stock) => ({ value: stock.id, label: stock.symbol, hint: stock.nameTh })),
+    [stocks, assetClass],
   );
+
+  function chooseClass(next: AssetClass) {
+    setAssetClass(next);
+    const ofClass = stocks.filter((stock) => stock.assetClass === next);
+    const current = ofClass.some((stock) => stock.id === values.stockId);
+    // A type with a single asset, gold today, needs no second choice.
+    const only = ofClass.length === 1 ? ofClass[0]?.id : undefined;
+    update('stockId', current ? values.stockId : (only ?? ''));
+  }
 
   function update<K extends keyof TransactionFormValues>(
     key: K,
@@ -110,10 +133,35 @@ export function TransactionForm({
         onChange={(event) => update('purchaseDate', event.target.value)}
       />
 
+      <div role="group" aria-label={t('purchase.assetClass')} className="flex flex-col gap-1.5">
+        <span aria-hidden="true" className="text-sm font-medium text-ink">
+          {t('purchase.assetClass')}
+        </span>
+        <div className="grid grid-cols-3 gap-1.5">
+          {ASSET_CLASSES.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={option === assetClass}
+              onClick={() => chooseClass(option)}
+              className={`min-h-10 rounded-xl px-2 text-sm font-semibold transition-colors ${
+                option === assetClass
+                  ? 'bg-accent text-white'
+                  : 'bg-surface-sunken text-ink-muted hover:text-ink'
+              }`}
+            >
+              {t(`assetClass.${option}`)}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <ComboBox
-        label={t('purchase.stock')}
+        // Remounted per type, so a search typed for one type is not left over.
+        key={assetClass}
+        label={t(`purchase.asset.${assetClass}`)}
         value={values.stockId}
-        placeholder={t('purchase.selectStock')}
+        placeholder={t(`purchase.select.${assetClass}`)}
         error={fieldErrors.stockId ? t(fieldErrors.stockId) : undefined}
         options={stockOptions}
         onChange={(stockId) => update('stockId', stockId)}

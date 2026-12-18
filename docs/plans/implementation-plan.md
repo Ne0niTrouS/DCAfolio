@@ -1310,3 +1310,16 @@ names only the sources actually asked: an SCBAM fund logged as `sec` means SCBAM
 and SCBNDQ(A) 14.5229, both 2026-12-15 from SCBAM, with no SEC request.
 
 **Outcome (verified 2026-12-18)**: typecheck ✅ · lint ✅ · 811 tests ✅ · build ✅.
+
+## PHASE 34 — Choose the Type of Asset First
+
+The purchase form listed every asset in one search box under the label "หุ้น", so a fund or
+gold looked like a stock. It now asks for the type first, หุ้นไทย · กองทุนรวม · ทองคำ, and
+lists only assets of that type, labelled and searched for that type. Choosing gold selects the
+gold bar at once, since it is the only one. Changing type clears an asset of another type, and an
+edit opens on the type of the asset bought.
+
+**Tests**: `TransactionForm.test.tsx` (six new cases failed first), `dialogs.test.tsx`.
+
+**Outcome (verified 2026-12-18)**: typecheck ✅ · lint ✅ · 817 tests ✅ · build ✅. Not yet
+looked at in a browser.
