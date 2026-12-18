@@ -1,7 +1,7 @@
 import type { Stock, TransactionWithStock } from '@dcafolio/shared';
 import { describe, expect, it } from 'vitest';
 
-import { toHoldingHistories, type PriceHistoryRow } from '../value-history';
+import { toHoldingHistories, type PriceHistoryRow } from '../price-history';
 
 const PTT: Stock = {
   id: 'ptt',

@@ -6,7 +6,7 @@ import type {
 } from '@dcafolio/shared';
 import { describe, expect, it } from 'vitest';
 
-import { toPositionInputs } from '../use-portfolio';
+import { toPositionInputs } from '../positions';
 
 const CPALL: Stock = {
   id: 'stock-cpall',

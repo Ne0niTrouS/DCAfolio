@@ -20,6 +20,14 @@ export default defineConfig({
         },
       },
       {
+        test: {
+          name: 'data',
+          root: './packages/data',
+          environment: 'node',
+          include: ['src/**/*.test.ts'],
+        },
+      },
+      {
         // Schema, constraint and RLS tests run against an in-process Postgres
         // (PGlite) with a minimal Supabase shim, so they need no Docker.
         test: {

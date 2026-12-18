@@ -1,4 +1,5 @@
 import { allocationByClass, valueSeries } from '@dcafolio/calculation';
+import { toHoldingHistories } from '@dcafolio/data';
 import { todayIsoDate } from '@dcafolio/shared';
 import { useMemo, type CSSProperties } from 'react';
 
@@ -24,7 +25,6 @@ import { RecentTransactions } from '@/features/portfolio/RecentTransactions';
 import { SummaryCard } from '@/features/portfolio/SummaryCard';
 import { investedSeries } from '@/features/portfolio/invested-series';
 import { usePortfolio } from '@/features/portfolio/use-portfolio';
-import { toHoldingHistories } from '@/features/portfolio/value-history';
 import { useT } from '@/i18n/use-language';
 import { mapDataError } from '@/lib/errors';
 

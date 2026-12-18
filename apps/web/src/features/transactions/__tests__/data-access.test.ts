@@ -15,7 +15,6 @@ vi.mock('@/lib/supabase', () => ({
 const { fetchStocks, fetchTransactions } = await import('../queries');
 const { createTransaction, deleteTransaction, updateTransaction } =
   await import('../mutations');
-const { mapTransaction } = await import('../mappers');
 
 function useMock(result: { data?: unknown; error?: unknown } = {}) {
   state.mock = createSupabaseMock(result);
@@ -48,92 +47,6 @@ const ROW = {
 
 beforeEach(() => {
   useMock({ data: [ROW] });
-});
-
-describe('mapTransaction', () => {
-  it('keeps money and shares as decimal strings', () => {
-    const transaction = mapTransaction(ROW);
-
-    expect(transaction.investedAmount).toBe('12500.00');
-    expect(transaction.shares).toBe('200.0000');
-    expect(transaction.stock.symbol).toBe('CPALL');
-    expect(transaction.stock.nameTh).toContain('ซีพี ออลล์');
-  });
-
-  it('normalises a numeric response without losing the value', () => {
-    const transaction = mapTransaction({ ...ROW, invested_amount: 12500, shares: 200 });
-
-    expect(transaction.investedAmount).toBe('12500');
-    expect(transaction.shares).toBe('200');
-  });
-
-  it('degrades rather than crashing when the stock join is empty', () => {
-    const transaction = mapTransaction({ ...ROW, stocks: null });
-
-    expect(transaction.stock.id).toBe('stock-cpall');
-    expect(transaction.stock.symbol).toBe('—');
-  });
-});
-
-describe('fetchTransactions', () => {
-  it('casts money and share columns to text so precision survives JSON', async () => {
-    const mock = useMock({ data: [ROW] });
-
-    await fetchTransactions();
-
-    expect(lastCall(mock.calls).select).toContain('invested_amount::text');
-    expect(lastCall(mock.calls).select).toContain('shares::text');
-  });
-
-  it('returns the newest purchase first', async () => {
-    const mock = useMock({ data: [ROW] });
-
-    await fetchTransactions();
-
-    expect(lastCall(mock.calls).order[0]).toEqual({
-      column: 'purchase_date',
-      options: { ascending: false },
-    });
-  });
-
-  it('applies the stock and date filters when given', async () => {
-    const mock = useMock({ data: [] });
-
-    await fetchTransactions({ stockId: 'stock-cpall', from: '2026-08-01', to: '2026-08-31' });
-
-    expect(lastCall(mock.calls).filters).toEqual([
-      { method: 'eq', args: ['stock_id', 'stock-cpall'] },
-      { method: 'gte', args: ['purchase_date', '2026-08-01'] },
-      { method: 'lte', args: ['purchase_date', '2026-08-31'] },
-    ]);
-  });
-
-  it('applies no filters when none are given', async () => {
-    const mock = useMock({ data: [] });
-
-    await fetchTransactions();
-
-    expect(lastCall(mock.calls).filters).toEqual([]);
-  });
-
-  it('surfaces a query error instead of returning empty data', async () => {
-    useMock({ data: null, error: new Error('permission denied for table transactions') });
-
-    await expect(fetchTransactions()).rejects.toThrow(/permission denied/);
-  });
-});
-
-describe('fetchStocks', () => {
-  it('lists only active stocks, ordered by symbol', async () => {
-    const mock = useMock({ data: [] });
-
-    await fetchStocks();
-
-    const call = lastCall(mock.calls);
-    expect(call.table).toBe('stocks');
-    expect(call.filters).toEqual([{ method: 'eq', args: ['is_active', true] }]);
-    expect(call.order[0]?.column).toBe('symbol');
-  });
 });
 
 describe('mutations', () => {
@@ -188,28 +101,23 @@ describe('mutations', () => {
   });
 });
 
-describe('reading more rows than one page holds', () => {
-  it('fetches every transaction, not only the first 1,000', async () => {
-    const rows = Array.from({ length: 2345 }, (_, index) => ({ ...ROW, id: `tx-${index}` }));
-    const mock = useMock({ data: rows });
+describe('fetchTransactions in the web app', () => {
+  it('reads through the app client', async () => {
+    const mock = useMock({ data: [ROW] });
 
-    const transactions = await fetchTransactions();
+    const transactions = await fetchTransactions({ stockId: 'stock-cpall' });
 
-    expect(transactions).toHaveLength(2345);
-    expect(mock.calls.map((call) => call.range)).toEqual([
-      [0, 999],
-      [1000, 1999],
-      [2000, 2999],
+    expect(transactions[0]?.id).toBe('tx-1');
+    expect(lastCall(mock.calls).filters).toEqual([
+      { method: 'eq', args: ['stock_id', 'stock-cpall'] },
     ]);
   });
 
-  it('orders by id last, so no row repeats or goes missing between pages', async () => {
-    const mock = useMock({ data: [ROW] });
-    await fetchTransactions();
+  it('lists stocks through the app client', async () => {
+    const mock = useMock({ data: [] });
 
-    expect(lastCall(mock.calls).order.at(-1)).toEqual({
-      column: 'id',
-      options: { ascending: true },
-    });
+    await fetchStocks();
+
+    expect(lastCall(mock.calls).table).toBe('stocks');
   });
 });

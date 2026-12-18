@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { mapLatestPrice, resolvePriceStatus, type LatestPriceRow } from '../use-latest-prices';
+import { mapLatestPrice, resolvePriceStatus, type LatestPriceRow } from '../prices';
 
 const NOW = new Date('2026-08-20T10:00:00.000Z');
 
